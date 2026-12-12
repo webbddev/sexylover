@@ -115,6 +115,7 @@ export function CrowdshiftGame() {
   const arenaWrapRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<CrowdGameEngine | null>(null);
   const aimPointerIdRef = useRef<number | null>(null);
+  const aimTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const primaryBtnPointerIdRef = useRef<number | null>(null);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
@@ -183,7 +184,7 @@ export function CrowdshiftGame() {
 
       const rect = wrap.getBoundingClientRect();
       const w = Math.max(280, Math.floor(rect.width));
-      const h = Math.max(300, Math.floor(rect.height));
+      const h = Math.max(260, Math.floor(rect.height));
       const dpr = Math.min(2, window.devicePixelRatio || 1);
 
       canvas.width = Math.floor(w * dpr);
@@ -199,9 +200,19 @@ export function CrowdshiftGame() {
     };
 
     updateSize();
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => updateSize())
+        : null;
+    if (observer && arenaWrapRef.current) {
+      observer.observe(arenaWrapRef.current);
+    }
     window.addEventListener('resize', updateSize);
-    return () => window.removeEventListener('resize', updateSize);
-  }, [hud.phase]);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', updateSize);
+    };
+  }, [hud.phase, showTouchPad]);
 
   // Keyboard bindings
   useEffect(() => {
@@ -550,14 +561,14 @@ export function CrowdshiftGame() {
           {/* Canvas Arena Viewport */}
           <div
             ref={arenaWrapRef}
-            className="relative min-h-[340px] sm:min-h-[420px] flex-1 overflow-hidden rounded-2xl bg-[#FAF8F3]"
+            className="relative min-h-[440px] sm:min-h-[460px] flex-1 overflow-hidden rounded-2xl bg-[#FAF8F3]"
           >
             <canvas
               ref={canvasRef}
               onPointerMove={(e) => {
                 if (
-                  aimPointerIdRef.current === e.pointerId ||
-                  (e.pointerType === 'mouse' && e.buttons > 0)
+                  e.pointerType === 'mouse' &&
+                  (aimPointerIdRef.current === e.pointerId || e.buttons > 0)
                 ) {
                   const rect = e.currentTarget.getBoundingClientRect();
                   engineRef.current?.setPointerAim(
@@ -570,26 +581,50 @@ export function CrowdshiftGame() {
               onPointerDown={(e) => {
                 aimPointerIdRef.current = e.pointerId;
                 const rect = e.currentTarget.getBoundingClientRect();
-                engineRef.current?.setPointerAim(
-                  e.clientX - rect.left,
-                  e.clientY - rect.top,
-                  true
-                );
-                engineRef.current?.setHoldPrimaryAttack(true);
-                if (hud.phase === 'PLAYING') {
-                  engineRef.current?.triggerAbility(1);
+                if (e.pointerType === 'mouse') {
+                  engineRef.current?.setPointerAim(
+                    e.clientX - rect.left,
+                    e.clientY - rect.top,
+                    true
+                  );
+                  engineRef.current?.setHoldPrimaryAttack(true);
+                  if (hud.phase === 'PLAYING') {
+                    engineRef.current?.triggerAbility(1);
+                  }
+                } else {
+                  aimTouchStartRef.current = { x: e.clientX, y: e.clientY };
                 }
               }}
               onPointerUp={(e) => {
                 if (aimPointerIdRef.current === e.pointerId) {
                   aimPointerIdRef.current = null;
-                  engineRef.current?.setHoldPrimaryAttack(false);
-                  engineRef.current?.setPointerAim(0, 0, false);
+                  if (e.pointerType === 'mouse') {
+                    engineRef.current?.setHoldPrimaryAttack(false);
+                    engineRef.current?.setPointerAim(0, 0, false);
+                  } else {
+                    const start = aimTouchStartRef.current;
+                    aimTouchStartRef.current = null;
+                    if (
+                      start &&
+                      Math.hypot(e.clientX - start.x, e.clientY - start.y) < 12 &&
+                      hud.phase === 'PLAYING'
+                    ) {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      engineRef.current?.setPointerAim(
+                        e.clientX - rect.left,
+                        e.clientY - rect.top,
+                        true
+                      );
+                      engineRef.current?.triggerAbility(1);
+                      engineRef.current?.setPointerAim(0, 0, false);
+                    }
+                  }
                 }
               }}
               onPointerLeave={(e) => {
                 if (aimPointerIdRef.current === e.pointerId) {
                   aimPointerIdRef.current = null;
+                  aimTouchStartRef.current = null;
                   engineRef.current?.setHoldPrimaryAttack(false);
                   engineRef.current?.setPointerAim(0, 0, false);
                 }
@@ -597,11 +632,12 @@ export function CrowdshiftGame() {
               onPointerCancel={(e) => {
                 if (aimPointerIdRef.current === e.pointerId) {
                   aimPointerIdRef.current = null;
+                  aimTouchStartRef.current = null;
                   engineRef.current?.setHoldPrimaryAttack(false);
                   engineRef.current?.setPointerAim(0, 0, false);
                 }
               }}
-              className="block h-full w-full touch-none select-none cursor-crosshair"
+              className="block h-full w-full touch-auto select-none cursor-crosshair"
             />
 
             {/* Top-center transient wave/event banner */}
@@ -618,57 +654,6 @@ export function CrowdshiftGame() {
                 </motion.div>
               )}
             </AnimatePresence>
-
-            {/* Dual-Thumb On-Screen Touch Controls (Left Joystick + Right Primary Action) */}
-            {showTouchPad && hud.phase === 'PLAYING' && (
-              <>
-                <div className="absolute bottom-4 left-4 sm:bottom-5 sm:left-5 z-10">
-                  <TouchPad
-                    onMove={(x, y) => engineRef.current?.setVirtualMove(x, y)}
-                  />
-                </div>
-
-                {hud.abilities[0] &&
-                  !(hud.character === 'aleftina' && !hud.nicoArrived) && (
-                    <button
-                      type="button"
-                      aria-label={hud.abilities[0].label}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        primaryBtnPointerIdRef.current = e.pointerId;
-                        e.currentTarget.setPointerCapture(e.pointerId);
-                        engineRef.current?.setHoldPrimaryAttack(true);
-                        engineRef.current?.triggerAbility(1);
-                      }}
-                      onPointerUp={(e) => {
-                        if (primaryBtnPointerIdRef.current !== e.pointerId) return;
-                        primaryBtnPointerIdRef.current = null;
-                        engineRef.current?.setHoldPrimaryAttack(false);
-                      }}
-                      onPointerCancel={(e) => {
-                        if (primaryBtnPointerIdRef.current !== e.pointerId) return;
-                        primaryBtnPointerIdRef.current = null;
-                        engineRef.current?.setHoldPrimaryAttack(false);
-                      }}
-                      className={`absolute bottom-5 right-4 sm:bottom-6 sm:right-5 z-10 flex h-20 w-20 sm:h-24 sm:w-24 touch-none select-none flex-col items-center justify-center rounded-full border-2 border-[#141414] px-2 text-center text-[11px] sm:text-xs font-extrabold leading-tight shadow-[3px_3px_0_#141414] transition-transform active:scale-95 cursor-pointer ${
-                        hud.abilities[0].active
-                          ? 'bg-[#FACC15] text-[#141414]'
-                          : hud.abilities[0].cooldown > 0.05
-                            ? 'bg-white/85 text-[#57534E]'
-                            : 'bg-[#141414]/90 text-white'
-                      }`}
-                    >
-                      <span>{hud.abilities[0].label}</span>
-                      {hud.abilities[0].cooldown > 0.05 && (
-                        <span className="mt-0.5 font-mono text-[10px] tabular-nums text-[#E11D48]">
-                          {hud.abilities[0].cooldown.toFixed(1)}s
-                        </span>
-                      )}
-                    </button>
-                  )}
-              </>
-            )}
 
             {/* Pause / Wave Clear / Game Over Modals */}
             <AnimatePresence>
@@ -796,6 +781,60 @@ export function CrowdshiftGame() {
               )}
             </AnimatePresence>
           </div>
+
+          {/* Dedicated Touch Control Dock BELOW Playing Field (zero arena obstruction) */}
+          {showTouchPad && hud.phase === 'PLAYING' && (
+            <div className="flex touch-pan-y items-center justify-between gap-4 rounded-xl border border-[#DCD6C8] bg-white px-4 py-2.5 sm:px-6 sm:py-3">
+              <div className="flex items-center gap-3">
+                <TouchPad
+                  onMove={(x, y) => engineRef.current?.setVirtualMove(x, y)}
+                />
+                <span className="hidden sm:inline text-xs font-semibold text-[#57534E]">
+                  Move
+                </span>
+              </div>
+
+              {hud.abilities[0] &&
+                !(hud.character === 'aleftina' && !hud.nicoArrived) && (
+                  <button
+                    type="button"
+                    aria-label={hud.abilities[0].label}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      primaryBtnPointerIdRef.current = e.pointerId;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      engineRef.current?.setHoldPrimaryAttack(true);
+                      engineRef.current?.triggerAbility(1);
+                    }}
+                    onPointerUp={(e) => {
+                      if (primaryBtnPointerIdRef.current !== e.pointerId) return;
+                      primaryBtnPointerIdRef.current = null;
+                      engineRef.current?.setHoldPrimaryAttack(false);
+                    }}
+                    onPointerCancel={(e) => {
+                      if (primaryBtnPointerIdRef.current !== e.pointerId) return;
+                      primaryBtnPointerIdRef.current = null;
+                      engineRef.current?.setHoldPrimaryAttack(false);
+                    }}
+                    className={`flex h-20 w-20 sm:h-24 sm:w-24 touch-none select-none flex-col items-center justify-center rounded-full border-2 border-[#141414] px-2 text-center text-[11px] sm:text-xs font-extrabold leading-tight shadow-[3px_3px_0_#141414] transition-transform active:scale-95 cursor-pointer ${
+                      hud.abilities[0].active
+                        ? 'bg-[#FACC15] text-[#141414]'
+                        : hud.abilities[0].cooldown > 0.05
+                          ? 'bg-[#FAF8F3] text-[#57534E]'
+                          : 'bg-[#141414] text-white'
+                    }`}
+                  >
+                    <span>{hud.abilities[0].label}</span>
+                    {hud.abilities[0].cooldown > 0.05 && (
+                      <span className="mt-0.5 font-mono text-[10px] tabular-nums text-[#E11D48]">
+                        {hud.abilities[0].cooldown.toFixed(1)}s
+                      </span>
+                    )}
+                  </button>
+                )}
+            </div>
+          )}
 
           {/* Bottom Ability & Protector Gear Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-[#DCD6C8] bg-white px-3 py-2.5 sm:px-4">

@@ -59,23 +59,23 @@ export function TouchPad({ onMove }: TouchPadProps) {
         if (activePointer.current !== e.pointerId) return;
         reset();
       }}
-      className="relative h-28 w-28 sm:h-32 sm:w-32 touch-none select-none rounded-full border-2 border-[#141414] bg-white/85 shadow-[3px_3px_0_#141414] backdrop-blur-[1px]"
+      className="relative h-24 w-24 sm:h-32 sm:w-32 touch-none select-none rounded-full border-2 border-[#141414] bg-white/95 shadow-[3px_3px_0_#141414]"
     >
-      <div className="pointer-events-none absolute inset-3 rounded-full border border-dashed border-[#141414]/25" />
-      <span className="pointer-events-none absolute left-1/2 top-1.5 -translate-x-1/2 text-[9px] font-bold text-[#141414]/45">
+      <div className="pointer-events-none absolute inset-2.5 sm:inset-3 rounded-full border border-dashed border-[#141414]/25" />
+      <span className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 text-[9px] font-bold text-[#141414]/45">
         ▲
       </span>
-      <span className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 text-[9px] font-bold text-[#141414]/45">
+      <span className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 text-[9px] font-bold text-[#141414]/45">
         ▼
       </span>
-      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-[#141414]/45">
+      <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-[9px] font-bold text-[#141414]/45">
         ◀
       </span>
-      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-[#141414]/45">
+      <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[9px] font-bold text-[#141414]/45">
         ▶
       </span>
       <div
-        className="pointer-events-none absolute left-1/2 top-1/2 h-11 w-11 sm:h-12 sm:w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#141414] bg-[#FACC15] shadow-[1px_2px_0_#141414]"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-10 w-10 sm:h-12 sm:w-12 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#141414] bg-[#FACC15] shadow-[1px_2px_0_#141414]"
         style={{
           transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))`,
         }}

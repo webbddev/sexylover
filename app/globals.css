@@ -19,8 +19,7 @@ body {
   color: var(--ink-black);
   font-family: var(--font-sans);
   overflow-x: hidden;
-  overscroll-behavior: none;
-  touch-action: manipulation;
+  -webkit-overflow-scrolling: touch;
   -webkit-font-smoothing: antialiased;
 }
 
