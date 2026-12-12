@@ -57,18 +57,37 @@ export function saveRecordIfBetter(
   return { records, isNewBest };
 }
 
+function detectTouchDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    Boolean(window.matchMedia?.('(pointer: coarse)').matches) ||
+    navigator.maxTouchPoints > 0
+  );
+}
+
 export function loadPreferences(): UserPreferences {
   if (typeof window === 'undefined') return { ...DEFAULT_PREFS };
   try {
     const raw = window.localStorage.getItem(PREFS_KEY);
-    if (!raw) return { ...DEFAULT_PREFS };
+    if (!raw) {
+      return {
+        muted: false,
+        showTouchControls: detectTouchDevice(),
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     return {
       muted: Boolean(parsed.muted),
-      showTouchControls: Boolean(parsed.showTouchControls),
+      showTouchControls:
+        typeof parsed.showTouchControls === 'boolean'
+          ? parsed.showTouchControls
+          : detectTouchDevice(),
     };
   } catch {
-    return { ...DEFAULT_PREFS };
+    return {
+      muted: false,
+      showTouchControls: detectTouchDevice(),
+    };
   }
 }
 

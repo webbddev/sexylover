@@ -114,6 +114,8 @@ export function CrowdshiftGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const arenaWrapRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<CrowdGameEngine | null>(null);
+  const aimPointerIdRef = useRef<number | null>(null);
+  const primaryBtnPointerIdRef = useRef<number | null>(null);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [selectedChar, setSelectedChar] = useState<CharacterId>('nico');
@@ -180,8 +182,8 @@ export function CrowdshiftGame() {
       if (!wrap || !canvas || !engine) return;
 
       const rect = wrap.getBoundingClientRect();
-      const w = Math.max(360, Math.floor(rect.width));
-      const h = Math.max(360, Math.floor(rect.height));
+      const w = Math.max(280, Math.floor(rect.width));
+      const h = Math.max(300, Math.floor(rect.height));
       const dpr = Math.min(2, window.devicePixelRatio || 1);
 
       canvas.width = Math.floor(w * dpr);
@@ -548,12 +550,15 @@ export function CrowdshiftGame() {
           {/* Canvas Arena Viewport */}
           <div
             ref={arenaWrapRef}
-            className="relative min-h-[420px] flex-1 overflow-hidden rounded-2xl bg-[#FAF8F3]"
+            className="relative min-h-[340px] sm:min-h-[420px] flex-1 overflow-hidden rounded-2xl bg-[#FAF8F3]"
           >
             <canvas
               ref={canvasRef}
               onPointerMove={(e) => {
-                if (e.buttons > 0) {
+                if (
+                  aimPointerIdRef.current === e.pointerId ||
+                  (e.pointerType === 'mouse' && e.buttons > 0)
+                ) {
                   const rect = e.currentTarget.getBoundingClientRect();
                   engineRef.current?.setPointerAim(
                     e.clientX - rect.left,
@@ -563,6 +568,7 @@ export function CrowdshiftGame() {
                 }
               }}
               onPointerDown={(e) => {
+                aimPointerIdRef.current = e.pointerId;
                 const rect = e.currentTarget.getBoundingClientRect();
                 engineRef.current?.setPointerAim(
                   e.clientX - rect.left,
@@ -574,19 +580,28 @@ export function CrowdshiftGame() {
                   engineRef.current?.triggerAbility(1);
                 }
               }}
-              onPointerUp={() => {
-                engineRef.current?.setHoldPrimaryAttack(false);
-                engineRef.current?.setPointerAim(0, 0, false);
+              onPointerUp={(e) => {
+                if (aimPointerIdRef.current === e.pointerId) {
+                  aimPointerIdRef.current = null;
+                  engineRef.current?.setHoldPrimaryAttack(false);
+                  engineRef.current?.setPointerAim(0, 0, false);
+                }
               }}
-              onPointerLeave={() => {
-                engineRef.current?.setHoldPrimaryAttack(false);
-                engineRef.current?.setPointerAim(0, 0, false);
+              onPointerLeave={(e) => {
+                if (aimPointerIdRef.current === e.pointerId) {
+                  aimPointerIdRef.current = null;
+                  engineRef.current?.setHoldPrimaryAttack(false);
+                  engineRef.current?.setPointerAim(0, 0, false);
+                }
               }}
-              onPointerCancel={() => {
-                engineRef.current?.setHoldPrimaryAttack(false);
-                engineRef.current?.setPointerAim(0, 0, false);
+              onPointerCancel={(e) => {
+                if (aimPointerIdRef.current === e.pointerId) {
+                  aimPointerIdRef.current = null;
+                  engineRef.current?.setHoldPrimaryAttack(false);
+                  engineRef.current?.setPointerAim(0, 0, false);
+                }
               }}
-              className="block h-full w-full cursor-crosshair"
+              className="block h-full w-full touch-none select-none cursor-crosshair"
             />
 
             {/* Top-center transient wave/event banner */}
@@ -597,20 +612,62 @@ export function CrowdshiftGame() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.18 }}
-                  className="pointer-events-none absolute left-1/2 top-5 -translate-x-1/2 rounded-xl border-2 border-[#141414] bg-white px-4 py-1.5 font-[family-name:var(--font-bricolage)] text-sm font-extrabold text-[#141414] shadow-[3px_3px_0_#141414] whitespace-nowrap"
+                  className="pointer-events-none absolute left-1/2 top-4 sm:top-5 -translate-x-1/2 rounded-xl border-2 border-[#141414] bg-white px-3.5 py-1.5 font-[family-name:var(--font-bricolage)] text-xs sm:text-sm font-extrabold text-[#141414] shadow-[3px_3px_0_#141414] whitespace-nowrap"
                 >
                   {hud.statusBanner}
                 </motion.div>
               )}
             </AnimatePresence>
 
-            {/* Optional On-Screen Movement Pad */}
+            {/* Dual-Thumb On-Screen Touch Controls (Left Joystick + Right Primary Action) */}
             {showTouchPad && hud.phase === 'PLAYING' && (
-              <div className="absolute bottom-5 left-5 z-10">
-                <TouchPad
-                  onMove={(x, y) => engineRef.current?.setVirtualMove(x, y)}
-                />
-              </div>
+              <>
+                <div className="absolute bottom-4 left-4 sm:bottom-5 sm:left-5 z-10">
+                  <TouchPad
+                    onMove={(x, y) => engineRef.current?.setVirtualMove(x, y)}
+                  />
+                </div>
+
+                {hud.abilities[0] &&
+                  !(hud.character === 'aleftina' && !hud.nicoArrived) && (
+                    <button
+                      type="button"
+                      aria-label={hud.abilities[0].label}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        primaryBtnPointerIdRef.current = e.pointerId;
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        engineRef.current?.setHoldPrimaryAttack(true);
+                        engineRef.current?.triggerAbility(1);
+                      }}
+                      onPointerUp={(e) => {
+                        if (primaryBtnPointerIdRef.current !== e.pointerId) return;
+                        primaryBtnPointerIdRef.current = null;
+                        engineRef.current?.setHoldPrimaryAttack(false);
+                      }}
+                      onPointerCancel={(e) => {
+                        if (primaryBtnPointerIdRef.current !== e.pointerId) return;
+                        primaryBtnPointerIdRef.current = null;
+                        engineRef.current?.setHoldPrimaryAttack(false);
+                      }}
+                      className={`absolute bottom-5 right-4 sm:bottom-6 sm:right-5 z-10 flex h-20 w-20 sm:h-24 sm:w-24 touch-none select-none flex-col items-center justify-center rounded-full border-2 border-[#141414] px-2 text-center text-[11px] sm:text-xs font-extrabold leading-tight shadow-[3px_3px_0_#141414] transition-transform active:scale-95 cursor-pointer ${
+                        hud.abilities[0].active
+                          ? 'bg-[#FACC15] text-[#141414]'
+                          : hud.abilities[0].cooldown > 0.05
+                            ? 'bg-white/85 text-[#57534E]'
+                            : 'bg-[#141414]/90 text-white'
+                      }`}
+                    >
+                      <span>{hud.abilities[0].label}</span>
+                      {hud.abilities[0].cooldown > 0.05 && (
+                        <span className="mt-0.5 font-mono text-[10px] tabular-nums text-[#E11D48]">
+                          {hud.abilities[0].cooldown.toFixed(1)}s
+                        </span>
+                      )}
+                    </button>
+                  )}
+              </>
             )}
 
             {/* Pause / Wave Clear / Game Over Modals */}
@@ -741,8 +798,8 @@ export function CrowdshiftGame() {
           </div>
 
           {/* Bottom Ability & Protector Gear Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCD6C8] bg-white px-4 py-2.5">
-            <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-[#DCD6C8] bg-white px-3 py-2.5 sm:px-4">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               {hud.abilities.map((ab, idx) => {
                 const slot = (idx + 1) as 1 | 2 | 3 | 4 | 5 | 6;
                 const onCooldown = ab.cooldown > 0.05;
@@ -776,7 +833,7 @@ export function CrowdshiftGame() {
                       }
                     }}
                     onClick={() => engineRef.current?.triggerAbility(slot)}
-                    className={`relative flex items-center gap-2.5 overflow-hidden rounded-xl border-2 px-4 py-2 text-xs font-bold transition-transform active:scale-95 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed ${
+                    className={`relative flex min-h-[44px] touch-manipulation select-none items-center gap-2 overflow-hidden rounded-xl border-2 px-3 py-2 sm:px-4 text-xs font-bold transition-transform active:scale-95 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed ${
                       ab.active
                         ? 'border-[#141414] bg-[#FACC15] text-[#141414]'
                         : onCooldown || disabled
@@ -784,7 +841,7 @@ export function CrowdshiftGame() {
                           : 'border-[#141414] bg-white text-[#141414] hover:bg-[#FAF8F3]'
                     }`}
                   >
-                    <span className="rounded border border-[#141414]/30 bg-[#FAF8F3] px-1.5 py-0.5 font-mono text-[11px] text-[#141414]">
+                    <span className="hidden sm:inline rounded border border-[#141414]/30 bg-[#FAF8F3] px-1.5 py-0.5 font-mono text-[11px] text-[#141414]">
                       {ab.keyHint}
                     </span>
                     <span>{ab.label}</span>
@@ -800,7 +857,7 @@ export function CrowdshiftGame() {
 
             {/* Protector Weapon & Horse Selector in Aleftina Mode */}
             {hud.character === 'aleftina' && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-[#57534E] whitespace-nowrap">
                   Gear:
                 </span>
@@ -810,7 +867,7 @@ export function CrowdshiftGame() {
                   onClick={() =>
                     engineRef.current?.selectProtectorLoadout('torch')
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                  className={`inline-flex min-h-[44px] touch-manipulation select-none items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
                     hud.protectorLoadout === 'torch'
                       ? 'border-[#141414] bg-[#F97316] text-white'
                       : 'border-[#DCD6C8] bg-[#FAF8F3] text-[#141414]'
@@ -825,7 +882,7 @@ export function CrowdshiftGame() {
                   onClick={() =>
                     engineRef.current?.selectProtectorLoadout('bow')
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                  className={`inline-flex min-h-[44px] touch-manipulation select-none items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
                     hud.protectorLoadout === 'bow'
                       ? 'border-[#141414] bg-[#141414] text-white'
                       : 'border-[#DCD6C8] bg-[#FAF8F3] text-[#141414]'
@@ -840,7 +897,7 @@ export function CrowdshiftGame() {
                   onClick={() =>
                     engineRef.current?.selectProtectorLoadout('horse')
                   }
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
+                  className={`inline-flex min-h-[44px] touch-manipulation select-none items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-50 ${
                     hud.protectorLoadout === 'horse'
                       ? 'border-[#141414] bg-[#FACC15] text-[#141414]'
                       : 'border-[#DCD6C8] bg-[#FAF8F3] text-[#141414]'

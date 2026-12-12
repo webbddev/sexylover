@@ -125,8 +125,8 @@ export class CrowdGameEngine {
   }
 
   public setArenaSize(width: number, height: number) {
-    this.width = Math.max(360, width);
-    this.height = Math.max(320, height);
+    this.width = Math.max(280, width);
+    this.height = Math.max(300, height);
     this.px = Math.min(this.width - ARENA_PADDING, Math.max(ARENA_PADDING, this.px));
     this.py = Math.min(this.height - ARENA_PADDING, Math.max(ARENA_PADDING, this.py));
     this.ax = Math.min(this.width - ARENA_PADDING, Math.max(ARENA_PADDING, this.ax));
