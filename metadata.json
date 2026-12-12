@@ -1,0 +1,6 @@
+{
+  "name": "Crowdshift",
+  "description": "A hand-drawn comic crowd arcade game where choosing Niko, Fyodor, or Aleftina transforms how the swarming crowd reacts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

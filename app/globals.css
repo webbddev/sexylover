@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-bricolage), system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
+}
+
+:root {
+  --paper-bg: #FAF8F3;
+  --ink-black: #141414;
+  --ink-muted: #57534E;
+  --hairline: #DCD6C8;
+}
+
+html,
+body {
+  background-color: var(--paper-bg);
+  color: var(--ink-black);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
