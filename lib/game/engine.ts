@@ -3,6 +3,7 @@ import { soundEngine } from './sound';
 import { saveRecordIfBetter } from './storage';
 import type {
   AbilityUiState,
+  ArenaPickup,
   ArrowProjectile,
   CharacterId,
   CrowdAgent,
@@ -55,21 +56,32 @@ export class CrowdGameEngine {
   private kickTimer = 0;
   private kettlebellTimer = 0;
   private kettlebellSfxTimer = 0;
+  private coughTimer = 0;
+  private coughPuffTimer = 0;
+  private serenadeTimer = 0;
+  private serenadeStrumTimer = 0;
+  private pepperSprayTimer = 0;
+  private pepperAngle = 0;
+  private handbagTimer = 0;
+  private speedBoostTimer = 0;
   private shoutTimer = 0;
   private invulnTimer = 0;
   private horseMounted = false;
   private protectorLoadout: ProtectorLoadout = 'torch';
 
-  // Cooldowns
+  // Cooldowns & combos
   private cd1 = 0;
   private cd2 = 0;
   private cd3 = 0;
   private cd4 = 0;
   private cd5 = 0;
   private cd6 = 0;
+  private cd7 = 0;
   private bowShootCd = 0;
   private fyodorLureGrace = 0;
   private holdPrimaryAttack = false;
+  private comboCount = 0;
+  private comboTimer = 0;
 
   // Aleftina AI companion state
   private ax = 480;
@@ -105,6 +117,8 @@ export class CrowdGameEngine {
   private crowd: CrowdAgent[] = [];
   private arrows: ArrowProjectile[] = [];
   private particles: Particle[] = [];
+  private pickups: ArenaPickup[] = [];
+  private pickupSpawnTimer = 7.0;
   private bubbles: SpeechBubble[] = [];
   private nextId = 1;
 
@@ -235,10 +249,11 @@ export class CrowdGameEngine {
     this.emitHud();
   }
 
-  public triggerAbility(slot: 1 | 2 | 3 | 4 | 5 | 6) {
+  public triggerAbility(slot: 1 | 2 | 3 | 4 | 5 | 6 | 7) {
     if (this.phase !== 'PLAYING') return;
-    if (this.character === 'aleftina' && (!this.nicoArrived || this.terminator.active)) {
-      return;
+    if (this.character === 'aleftina') {
+      if (this.terminator.active) return;
+      if (!this.nicoArrived && slot <= 4) return;
     }
 
     if (this.character === 'nico') {
@@ -376,6 +391,48 @@ export class CrowdGameEngine {
         this.triggerShake(0.22, 6);
         soundEngine.playKettlebellSwing();
         this.spawnDust(this.px, this.py, 8);
+      } else if (slot === 7 && this.cd7 <= 0) {
+        // H-key Superpower: Coughing Fit! Ladies panic & flee screaming!
+        this.cd7 = 8.5;
+        this.coughTimer = 2.8;
+        this.coughPuffTimer = 0.42;
+        this.triggerShake(0.2, 5);
+        soundEngine.playCoughingFit();
+        soundEngine.playShriek();
+        this.spawnBubble('*COUGH! COUGH!*', this.px, this.py - 58, 'player', undefined, 'orange');
+        this.spawnCoughPuffs(this.px, this.py - 34, 8);
+
+        let scared = 0;
+        let shouted = 0;
+        const phrases = ["EW! HE'S SICK!", "RUN! HE'S COUGHING!", 'AAAH!'];
+        for (const agent of this.crowd) {
+          const dx = agent.x - this.px;
+          const dy = agent.y - this.py;
+          const d = Math.hypot(dx, dy);
+          if (d < 270) {
+            const nx = d > 1 ? dx / d : Math.cos(Math.random() * Math.PI * 2);
+            const ny = d > 1 ? dy / d : Math.sin(Math.random() * Math.PI * 2);
+            agent.mood = 'panic';
+            agent.moodTimer = 3.2;
+            agent.knockVx += nx * 240;
+            agent.knockVy += ny * 240;
+            scared++;
+            if (shouted < 3 && Math.random() < 0.18) {
+              this.spawnBubble(
+                phrases[shouted % phrases.length],
+                agent.x,
+                agent.y - 44,
+                'crowd',
+                agent.id,
+                'red'
+              );
+              shouted++;
+            }
+          }
+        }
+        if (scared > 0) {
+          this.registerComboHit(this.px, this.py - 46, scared * 18, scared, 'COUGH PANIC!');
+        }
       }
     } else if (this.character === 'fyodor') {
       if (slot === 1 && this.cd1 <= 0) {
@@ -513,6 +570,55 @@ export class CrowdGameEngine {
             }
           }
         }
+      } else if (slot === 5 && this.cd5 <= 0) {
+        // L-key Superpower: Love Serenade — Fyodor pulls out and plays the guitar!
+        this.cd5 = 7.5;
+        this.serenadeTimer = 4.2;
+        this.serenadeStrumTimer = 1.6;
+        this.fyodorLureGrace = 0.78;
+        this.loveTimer = 0;
+        soundEngine.playGuitarSerenade();
+        this.spawnBubble(
+          '♪ Serenade for my love! ♪',
+          this.px,
+          this.py - 58,
+          'player',
+          undefined,
+          'red'
+        );
+        for (let i = 0; i < 8; i++) {
+          this.particles.push({
+            x: this.px + (Math.random() - 0.5) * 28,
+            y: this.py - 32,
+            vx: (Math.random() - 0.5) * 85,
+            vy: -55 - Math.random() * 55,
+            life: 1.2,
+            maxLife: 1.2,
+            kind: 'music',
+            size: 11,
+            color: i % 2 === 0 ? '#E11D48' : '#141414',
+          });
+        }
+        let charmed = 0;
+        for (const agent of this.crowd) {
+          if (agent.mood === 'tagged') continue;
+          const d = Math.hypot(agent.x - this.px, agent.y - this.py);
+          if (d < 440 && Math.random() < 0.62) {
+            agent.mood = 'lured';
+            agent.moodTimer = 3.6;
+            if (charmed < 3 && Math.random() < 0.16) {
+              charmed++;
+              this.spawnBubble(
+                Math.random() < 0.5 ? 'Play it again! ♪' : 'Ooh, guitar!',
+                agent.x,
+                agent.y - 44,
+                'crowd',
+                agent.id,
+                'red'
+              );
+            }
+          }
+        }
       }
     } else if (this.character === 'aleftina') {
       if (slot === 1) {
@@ -580,6 +686,134 @@ export class CrowdGameEngine {
         }
         this.spawnDust(this.px, this.py, 6);
         this.spawnBubble('KICK BACK!', this.px, this.py - 56, 'player', undefined, 'orange');
+      } else if (slot === 5 && this.cd5 <= 0) {
+        // C-key Superpower: Aleftina's Pepper Spray slows nearby male chasers!
+        this.cd5 = 6.5;
+        this.pepperSprayTimer = 0.55;
+        const originX = this.horseMounted ? this.px : this.ax;
+        const originY = this.horseMounted ? this.py : this.ay;
+
+        // Aim spray toward nearest chasing male threatening Aleftina
+        let nearest: CrowdAgent | null = null;
+        let minDist = Infinity;
+        for (const agent of this.crowd) {
+          if (agent.mood !== 'chase') continue;
+          const d = Math.hypot(agent.x - originX, agent.y - originY);
+          if (d < minDist) {
+            minDist = d;
+            nearest = agent;
+          }
+        }
+        this.pepperAngle = nearest
+          ? Math.atan2(nearest.y - originY, nearest.x - originX)
+          : this.avx >= 0
+            ? 0
+            : Math.PI;
+
+        soundEngine.playPepperSpray();
+        this.spawnBubble(
+          'PSSSH! Back off!',
+          originX,
+          originY - 52,
+          'aleftina',
+          undefined,
+          'orange'
+        );
+
+        // Emit pepper-spray mist particles in a directional cone
+        for (let i = 0; i < 22; i++) {
+          const ang = this.pepperAngle + (Math.random() - 0.5) * 0.85;
+          const spd = 160 + Math.random() * 190;
+          this.particles.push({
+            x: originX + Math.cos(ang) * 14,
+            y: originY - 22 + Math.sin(ang) * 14,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.55,
+            maxLife: 0.55,
+            kind: 'pepper',
+            size: 5 + Math.random() * 4,
+            color: Math.random() < 0.5 ? '#F97316' : '#EF4444',
+          });
+        }
+
+        let sprayed = 0;
+        let reacted = 0;
+        for (const agent of this.crowd) {
+          const dx = agent.x - originX;
+          const dy = agent.y - originY;
+          const d = Math.hypot(dx, dy);
+          if (d > 235) continue;
+          const angDiff = Math.abs(
+            Math.atan2(
+              Math.sin(Math.atan2(dy, dx) - this.pepperAngle),
+              Math.cos(Math.atan2(dy, dx) - this.pepperAngle)
+            )
+          );
+          if (d < 78 || angDiff < 1.05) {
+            agent.slowTimer = 3.8;
+            agent.hitFlash = 0.22;
+            const nx = d > 1 ? dx / d : Math.cos(this.pepperAngle);
+            const ny = d > 1 ? dy / d : Math.sin(this.pepperAngle);
+            agent.knockVx += nx * 180;
+            agent.knockVy += ny * 180;
+            sprayed++;
+            if (reacted < 2 && Math.random() < 0.28) {
+              reacted++;
+              this.spawnBubble(
+                reacted === 1 ? 'MY EYES!' : 'IT BURNS!',
+                agent.x,
+                agent.y - 44,
+                'crowd',
+                agent.id,
+                'orange'
+              );
+            }
+          }
+        }
+        if (sprayed > 0) {
+          this.registerComboHit(originX, originY - 46, sprayed * 20, sprayed, 'SPRAYED!');
+        }
+      } else if (slot === 6 && this.cd6 <= 0) {
+        // B-key Superpower: Aleftina's Handbag Swing whacks & knocks nearby chasers away!
+        this.cd6 = 4.0;
+        this.handbagTimer = 0.38;
+        const originX = this.horseMounted ? this.px : this.ax;
+        const originY = this.horseMounted ? this.py : this.ay;
+        this.triggerShake(0.22, 6);
+        soundEngine.playHandbagWhack();
+        this.spawnBubble('BONK!', originX, originY - 52, 'aleftina', undefined, 'yellow');
+
+        let whacked = 0;
+        for (const agent of this.crowd) {
+          const dx = agent.x - originX;
+          const dy = agent.y - originY;
+          const d = Math.hypot(dx, dy);
+          if (d < 138) {
+            const nx = d > 1 ? dx / d : Math.cos(Math.random() * Math.PI * 2);
+            const ny = d > 1 ? dy / d : Math.sin(Math.random() * Math.PI * 2);
+            agent.knockVx += nx * 540;
+            agent.knockVy += ny * 540;
+            agent.hitFlash = 0.26;
+            agent.mood = 'panic';
+            agent.moodTimer = 1.4;
+            whacked++;
+            this.particles.push({
+              x: agent.x,
+              y: agent.y - 20,
+              vx: nx * 90,
+              vy: ny * 90 - 20,
+              life: 0.32,
+              maxLife: 0.32,
+              kind: 'spark',
+              size: 4.5,
+              color: '#FACC15',
+            });
+          }
+        }
+        if (whacked > 0) {
+          this.registerComboHit(originX, originY - 46, whacked * 28, whacked, 'HANDBAG BONK!');
+        }
       }
     }
 
@@ -605,10 +839,18 @@ export class CrowdGameEngine {
       this.triggerAbility(4);
     } else if (code === 'KeyM' && this.character === 'fyodor') {
       this.triggerAbility(4);
+    } else if (code === 'KeyL' && this.character === 'fyodor') {
+      this.triggerAbility(5);
     } else if (code === 'KeyF') {
       if (this.character === 'nico') this.triggerAbility(5);
       if (this.character === 'aleftina') this.triggerAbility(4);
     } else if (code === 'KeyG' && this.character === 'nico') {
+      this.triggerAbility(6);
+    } else if (code === 'KeyH' && this.character === 'nico') {
+      this.triggerAbility(7);
+    } else if (code === 'KeyC' && this.character === 'aleftina') {
+      this.triggerAbility(5);
+    } else if (code === 'KeyB' && this.character === 'aleftina') {
       this.triggerAbility(6);
     } else if (this.character === 'aleftina') {
       if (code === 'Digit1') this.selectProtectorLoadout('torch');
@@ -708,6 +950,8 @@ export class CrowdGameEngine {
     this.crowd = [];
     this.arrows = [];
     this.particles = [];
+    this.pickups = [];
+    this.pickupSpawnTimer = 6.5;
     this.bubbles = [];
 
     this.px = this.width * 0.5;
@@ -728,6 +972,13 @@ export class CrowdGameEngine {
     this.kickTimer = 0;
     this.kettlebellTimer = 0;
     this.kettlebellSfxTimer = 0;
+    this.coughTimer = 0;
+    this.coughPuffTimer = 0;
+    this.serenadeTimer = 0;
+    this.serenadeStrumTimer = 0;
+    this.pepperSprayTimer = 0;
+    this.handbagTimer = 0;
+    this.speedBoostTimer = 0;
     this.shoutTimer = 0;
     this.invulnTimer = 1.2;
     this.cd1 = 0;
@@ -736,9 +987,12 @@ export class CrowdGameEngine {
     this.cd4 = 0;
     this.cd5 = 0;
     this.cd6 = 0;
+    this.cd7 = 0;
     this.bowShootCd = 0;
     this.fyodorLureGrace = 0;
     this.holdPrimaryAttack = false;
+    this.comboCount = 0;
+    this.comboTimer = 0;
     this.femaleShoutTimer = 2.8;
 
     this.maxHealth = this.character === 'nico' ? 8 : 5;
@@ -840,6 +1094,7 @@ export class CrowdGameEngine {
         lureEligible: Math.random() < 0.6,
         hitFlash: 0,
         fallenTimer: 0,
+        slowTimer: 0,
       });
     }
   }
@@ -880,6 +1135,9 @@ export class CrowdGameEngine {
           torchSwingTimer: this.torchSwingTimer,
           kickTimer: this.kickTimer,
           kettlebellTimer: this.kettlebellTimer,
+          coughTimer: this.coughTimer,
+          serenadeTimer: this.serenadeTimer,
+          speedBoostTimer: this.speedBoostTimer,
           shoutTimer: this.shoutTimer,
           invulnTimer: this.invulnTimer,
           horseMounted: this.horseMounted,
@@ -894,12 +1152,16 @@ export class CrowdGameEngine {
           animPhase: this.aAnimPhase,
           invulnTimer: this.aInvuln,
           mounted: this.horseMounted,
+          pepperSprayTimer: this.pepperSprayTimer,
+          pepperAngle: this.pepperAngle,
+          handbagTimer: this.handbagTimer,
         },
         nicoArrived: this.nicoArrived,
         terminator: this.terminator,
         crowd: this.crowd,
         arrows: this.arrows,
         particles: this.particles,
+        pickups: this.pickups,
         bubbles: this.bubbles,
       };
       renderArena(ctx, state);
@@ -958,18 +1220,72 @@ export class CrowdGameEngine {
     this.cd4 = Math.max(0, this.cd4 - dt);
     this.cd5 = Math.max(0, this.cd5 - dt);
     this.cd6 = Math.max(0, this.cd6 - dt);
+    this.cd7 = Math.max(0, this.cd7 - dt);
     this.bowShootCd = Math.max(0, this.bowShootCd - dt);
     this.shoveFlash = Math.max(0, this.shoveFlash - dt);
     this.wolfTimer = Math.max(0, this.wolfTimer - dt);
     this.torchSwingTimer = Math.max(0, this.torchSwingTimer - dt);
     this.kickTimer = Math.max(0, this.kickTimer - dt);
+    this.pepperSprayTimer = Math.max(0, this.pepperSprayTimer - dt);
+    this.handbagTimer = Math.max(0, this.handbagTimer - dt);
+    this.speedBoostTimer = Math.max(0, this.speedBoostTimer - dt);
     this.shoutTimer = Math.max(0, this.shoutTimer - dt);
     this.dashTimer = Math.max(0, this.dashTimer - dt);
     this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     this.aInvuln = Math.max(0, this.aInvuln - dt);
     this.shriekCooldown = Math.max(0, this.shriekCooldown - dt);
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
     if (this.character === 'fyodor' && Math.hypot(this.pvx, this.pvy) > 35) {
       this.fyodorLureGrace = Math.max(0, this.fyodorLureGrace - dt);
+    }
+
+    // Active Niko Coughing Fit emits comic cough clouds and chases away approaching ladies
+    if (this.character === 'nico' && this.coughTimer > 0) {
+      this.coughTimer = Math.max(0, this.coughTimer - dt);
+      this.coughPuffTimer -= dt;
+      if (this.coughPuffTimer <= 0) {
+        this.coughPuffTimer = 0.45;
+        this.spawnCoughPuffs(this.px, this.py - 34, 3);
+        for (const agent of this.crowd) {
+          const dx = agent.x - this.px;
+          const dy = agent.y - this.py;
+          const d = Math.hypot(dx, dy);
+          if (d < 145 && agent.mood !== 'panic') {
+            agent.mood = 'panic';
+            agent.moodTimer = 2.6;
+            const nx = d > 1 ? dx / d : 1;
+            const ny = d > 1 ? dy / d : 0;
+            agent.knockVx += nx * 210;
+            agent.knockVy += ny * 210;
+          }
+        }
+      }
+    }
+
+    // Active Fyodor Guitar Serenade emits musical notes & second romantic strum
+    if (this.character === 'fyodor' && this.serenadeTimer > 0) {
+      this.serenadeTimer = Math.max(0, this.serenadeTimer - dt);
+      this.serenadeStrumTimer -= dt;
+      if (this.serenadeStrumTimer <= 0 && this.serenadeTimer > 0.5) {
+        this.serenadeStrumTimer = 1.9;
+        soundEngine.playGuitarSerenade();
+      }
+      if (Math.random() < 0.22) {
+        this.particles.push({
+          x: this.px + (Math.random() - 0.5) * 38,
+          y: this.py - 34,
+          vx: (Math.random() - 0.5) * 34,
+          vy: -42 - Math.random() * 28,
+          life: 1.05,
+          maxLife: 1.05,
+          kind: Math.random() < 0.65 ? 'music' : 'heart',
+          size: 9,
+          color: Math.random() < 0.45 ? '#E11D48' : '#141414',
+        });
+      }
     }
 
     // Active 3-second Kettlebell Swing hits surrounding female crowd and throws them away
@@ -1101,7 +1417,8 @@ export class CrowdGameEngine {
     // Periodic character comic shouts
     this.updatePeriodicShouts(dt);
 
-    // Particles & bubbles
+    // Pickups, particles & bubbles
+    this.updatePickups(dt);
     this.updateParticles(dt);
     this.updateBubbles(dt);
 
@@ -1205,9 +1522,19 @@ export class CrowdGameEngine {
     if (this.character === 'nico') {
       speed = this.wolfTimer > 0 ? 330 : this.jumpTimer > 0 ? 340 : 268;
     } else if (this.character === 'fyodor') {
-      speed = this.dashTimer > 0 ? 425 : this.loveTimer > 0 ? 0 : 254;
+      speed =
+        this.dashTimer > 0
+          ? 425
+          : this.loveTimer > 0
+            ? 0
+            : this.serenadeTimer > 0
+              ? 188
+              : 254;
     } else if (this.character === 'aleftina') {
       speed = this.horseMounted ? 315 : 240;
+    }
+    if (this.speedBoostTimer > 0) {
+      speed *= 1.28;
     }
 
     this.pvx = mx * speed;
@@ -1293,6 +1620,7 @@ export class CrowdGameEngine {
     for (const agent of this.crowd) {
       agent.hitFlash = Math.max(0, agent.hitFlash - dt);
       agent.fallenTimer = Math.max(0, agent.fallenTimer - dt);
+      agent.slowTimer = Math.max(0, agent.slowTimer - dt);
 
       if (agent.moodTimer > 0) {
         agent.moodTimer -= dt;
@@ -1428,6 +1756,12 @@ export class CrowdGameEngine {
             }
           }
         }
+      }
+
+      // Pepper-spray slowdown reduces steering velocity
+      if (agent.slowTimer > 0) {
+        targetVx *= 0.42;
+        targetVy *= 0.42;
       }
 
       // Knockback decay
@@ -1699,7 +2033,7 @@ export class CrowdGameEngine {
       }
     }
     if (pushed > 0) {
-      this.score += pushed * 15;
+      this.registerComboHit(cx, cy - 42, pushed * 15, pushed);
     }
   }
 
@@ -1755,6 +2089,135 @@ export class CrowdGameEngine {
       agent.hitFlash = 0.22;
       this.score += 25;
       this.spawnDust(agent.x, agent.y, 4);
+    }
+  }
+
+  private registerComboHit(
+    x: number,
+    y: number,
+    basePoints: number,
+    hitsInBurst: number,
+    label?: string
+  ) {
+    this.comboCount += Math.max(1, hitsInBurst);
+    this.comboTimer = 1.65;
+    const multiplier = this.comboCount >= 8 ? 2 : this.comboCount >= 4 ? 1.5 : 1;
+    const gained = Math.round(basePoints * multiplier);
+    this.score += gained;
+
+    if (hitsInBurst >= 2 || label) {
+      const popText = label
+        ? `${label} +${gained}`
+        : `x${this.comboCount}! +${gained}`;
+      this.particles.push({
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 24,
+        vy: -46,
+        life: 0.9,
+        maxLife: 0.9,
+        kind: 'pop',
+        size: 13,
+        color: '#141414',
+        text: popText,
+      });
+    }
+  }
+
+  private updatePickups(dt: number) {
+    if (this.character === 'aleftina' && !this.nicoArrived) return;
+
+    this.pickupSpawnTimer -= dt;
+    if (this.pickupSpawnTimer <= 0 && this.pickups.length < 2) {
+      this.pickupSpawnTimer = 8.5 + Math.random() * 4.5;
+      const canHeal = this.character !== 'fyodor' && this.health < this.maxHealth;
+      const kind: ArenaPickup['kind'] =
+        canHeal && Math.random() < 0.55 ? 'heart' : 'coffee';
+      const pad = ARENA_PADDING + 58;
+      const x = pad + Math.random() * Math.max(40, this.width - pad * 2);
+      const y = pad + 20 + Math.random() * Math.max(40, this.height - pad * 2 - 20);
+      this.pickups.push({
+        id: this.nextId++,
+        x,
+        y,
+        kind,
+        life: 11,
+        maxLife: 11,
+      });
+    }
+
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const pk = this.pickups[i];
+      pk.life -= dt;
+      if (pk.life <= 0) {
+        this.pickups.splice(i, 1);
+        continue;
+      }
+
+      const dPlayer = Math.hypot(pk.x - this.px, pk.y - this.py);
+      const dAleftina =
+        this.character === 'aleftina' && !this.horseMounted
+          ? Math.hypot(pk.x - this.ax, pk.y - this.ay)
+          : Infinity;
+      if (dPlayer < 32 || dAleftina < 30) {
+        if (pk.kind === 'heart') {
+          this.health = Math.min(this.maxHealth, this.health + 1);
+          soundEngine.playLoveChime();
+          this.particles.push({
+            x: pk.x,
+            y: pk.y - 18,
+            vx: 0,
+            vy: -44,
+            life: 0.95,
+            maxLife: 0.95,
+            kind: 'pop',
+            size: 13,
+            color: '#E11D48',
+            text: '+1 HP ♥',
+          });
+        } else {
+          this.speedBoostTimer = 4.5;
+          this.cd2 *= 0.5;
+          this.cd3 *= 0.5;
+          this.cd4 *= 0.5;
+          this.cd5 *= 0.5;
+          this.cd6 *= 0.5;
+          this.cd7 *= 0.5;
+          soundEngine.playTag();
+          this.particles.push({
+            x: pk.x,
+            y: pk.y - 18,
+            vx: 0,
+            vy: -44,
+            life: 0.95,
+            maxLife: 0.95,
+            kind: 'pop',
+            size: 13,
+            color: '#F97316',
+            text: 'COFFEE BOOST!',
+          });
+        }
+        this.score += 75;
+        this.pickups.splice(i, 1);
+      }
+    }
+  }
+
+  private spawnCoughPuffs(x: number, y: number, count: number) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.random() - 0.5) * Math.PI * 1.4;
+      const spd = 70 + Math.random() * 95;
+      this.particles.push({
+        x: x + Math.cos(ang) * 10,
+        y: y + Math.sin(ang) * 8,
+        vx: Math.cos(ang) * spd * (this.facingX >= 0 ? 1 : -1),
+        vy: Math.sin(ang) * spd - 12,
+        life: 0.75,
+        maxLife: 0.75,
+        kind: 'cough',
+        size: 7 + Math.random() * 6,
+        color: '#E7E5E4',
+      });
     }
   }
 
@@ -1915,6 +2378,15 @@ export class CrowdGameEngine {
           active: this.kettlebellTimer > 0,
           activeRemaining: this.kettlebellTimer,
         },
+        {
+          id: 'cough',
+          label: 'Coughing Fit',
+          keyHint: 'H',
+          cooldown: this.cd7,
+          maxCooldown: 8.5,
+          active: this.coughTimer > 0,
+          activeRemaining: this.coughTimer,
+        },
       ];
     }
 
@@ -1955,6 +2427,15 @@ export class CrowdGameEngine {
           maxCooldown: 6.5,
           active: this.throwNotesTimer > 0,
           activeRemaining: this.throwNotesTimer,
+        },
+        {
+          id: 'serenade',
+          label: 'Love Serenade',
+          keyHint: 'L',
+          cooldown: this.cd5,
+          maxCooldown: 7.5,
+          active: this.serenadeTimer > 0,
+          activeRemaining: this.serenadeTimer,
         },
       ];
     }
@@ -2005,6 +2486,24 @@ export class CrowdGameEngine {
         maxCooldown: 1.5,
         active: this.kickTimer > 0,
         activeRemaining: this.kickTimer,
+      },
+      {
+        id: 'pepper',
+        label: 'Pepper Spray',
+        keyHint: 'C',
+        cooldown: this.cd5,
+        maxCooldown: 6.5,
+        active: this.pepperSprayTimer > 0,
+        activeRemaining: this.pepperSprayTimer,
+      },
+      {
+        id: 'handbag',
+        label: 'Handbag Swing',
+        keyHint: 'B',
+        cooldown: this.cd6,
+        maxCooldown: 4.0,
+        active: this.handbagTimer > 0,
+        activeRemaining: this.handbagTimer,
       },
     ];
   }

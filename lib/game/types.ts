@@ -43,6 +43,7 @@ export interface CrowdAgent {
   lureEligible: boolean;
   hitFlash: number;
   fallenTimer: number;
+  slowTimer: number;
 }
 
 export interface ArrowProjectile {
@@ -62,9 +63,29 @@ export interface Particle {
   vy: number;
   life: number;
   maxLife: number;
-  kind: 'heart' | 'ember' | 'dust' | 'spark' | 'ring' | 'note';
+  kind:
+    | 'heart'
+    | 'ember'
+    | 'dust'
+    | 'spark'
+    | 'ring'
+    | 'note'
+    | 'music'
+    | 'cough'
+    | 'pepper'
+    | 'pop';
   size: number;
   color: string;
+  text?: string;
+}
+
+export interface ArenaPickup {
+  id: number;
+  x: number;
+  y: number;
+  kind: 'heart' | 'coffee';
+  life: number;
+  maxLife: number;
 }
 
 export interface SpeechBubble {

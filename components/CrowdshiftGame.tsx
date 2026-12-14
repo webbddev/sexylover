@@ -56,7 +56,7 @@ const CHARACTERS: CharacterCardMeta[] = [
       'Vault Jump over heads (Space)',
       'Muscular Shove (J) & Kick Ladies (F)',
       'Wolf Howl (K) & Kettlebell Swing (G)',
-      'Mad Shout split & freeze (U)',
+      'Mad Shout (U) & Coughing Fit (H)',
     ],
     accentBorder: 'hover:border-[#F97316]',
   },
@@ -66,12 +66,12 @@ const CHARACTERS: CharacterCardMeta[] = [
     role: 'Chase the Crowd',
     crowdRule: 'Female crowd flees screaming',
     summary:
-      'Skinny hopeless romantic chasing nearby ladies. Pause to talk about love with hearts—or drop your shorts so they edge closer in shock.',
+      'Skinny hopeless romantic chasing nearby ladies. Pause to talk about love, play a guitar serenade, or drop your shorts so they edge closer.',
     abilities: [
       'Sprint Lunge to tag (Space)',
       'Talk About Love lure (J)',
-      'Drop Shorts gasp lure (K)',
-      'Throw Notes into the air (M)',
+      'Drop Shorts (K) & Throw Notes (M)',
+      'Love Serenade guitar (L)',
     ],
     accentBorder: 'hover:border-[#E11D48]',
   },
@@ -81,10 +81,11 @@ const CHARACTERS: CharacterCardMeta[] = [
     role: 'Protector Survival',
     crowdRule: 'Male crowd hunts Aleftina',
     summary:
-      'Aleftina flees on her own for 3 seconds until lightning summons Niko in a glowing sphere. Steer Niko to defend her with fire, bow, kick, or horse.',
+      'Aleftina flees with pepper spray and handbag swings until lightning summons Niko. Steer Niko to defend her with fire, bow, kick, or horse.',
     abilities: [
       'Constant Fire Stick, Bow, or Horse',
       'Back off shout (J) & Kick Away (F)',
+      'Pepper Spray (C) & Handbag Swing (B)',
       'Switch gear mid-battle (K / 1-3)',
     ],
     accentBorder: 'hover:border-[#CA8A04]',
@@ -292,7 +293,7 @@ export function CrowdshiftGame() {
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#57534E]">
             <span className="whitespace-nowrap shrink-0">WASD or Arrows to Move</span>
             <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap shrink-0">Space / J / K / U / M / F / G for Abilities</span>
+            <span className="whitespace-nowrap shrink-0">Space / J / K / U / M / F / G / H / L / C / B for Abilities</span>
             <span aria-hidden="true">·</span>
             <span className="whitespace-nowrap shrink-0">1 / 2 / 3 to Swap Protector Gear</span>
           </nav>
@@ -367,6 +368,7 @@ export function CrowdshiftGame() {
                 <div
                   key={char.id}
                   onClick={() => setSelectedChar(char.id)}
+                  onDoubleClick={() => handleStart(char.id)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
@@ -375,7 +377,7 @@ export function CrowdshiftGame() {
                       setSelectedChar(char.id);
                     }
                   }}
-                  className={`flex flex-col justify-between rounded-2xl border-2 bg-white p-6 text-left transition-all cursor-pointer ${
+                  className={`flex flex-col justify-between rounded-2xl border-2 bg-white p-6 text-left select-none transition-all cursor-pointer ${
                     isSelected
                       ? 'border-[#141414] shadow-[6px_6px_0_#141414]'
                       : `border-[#DCD6C8] ${char.accentBorder}`
@@ -422,6 +424,7 @@ export function CrowdshiftGame() {
                       <div
                         className="mt-4 border-t border-[#DCD6C8]/70 pt-3.5"
                         onClick={(e) => e.stopPropagation()}
+                        onDoubleClick={(e) => e.stopPropagation()}
                       >
                         <div className="mb-2 text-xs font-semibold text-[#57534E]">
                           Niko&apos;s Starting Protection
@@ -851,11 +854,12 @@ export function CrowdshiftGame() {
           <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-[#DCD6C8] bg-white px-3 py-2.5 sm:px-4">
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
               {hud.abilities.map((ab, idx) => {
-                const slot = (idx + 1) as 1 | 2 | 3 | 4 | 5 | 6;
+                const slot = (idx + 1) as 1 | 2 | 3 | 4 | 5 | 6 | 7;
                 const onCooldown = ab.cooldown > 0.05;
                 const disabled =
                   hud.phase !== 'PLAYING' ||
-                  (hud.character === 'aleftina' && !hud.nicoArrived);
+                  hud.terminatorActive ||
+                  (hud.character === 'aleftina' && !hud.nicoArrived && slot <= 4);
 
                 return (
                   <button

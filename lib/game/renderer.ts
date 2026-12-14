@@ -1,4 +1,5 @@
 import type {
+  ArenaPickup,
   ArrowProjectile,
   CharacterId,
   CrowdAgent,
@@ -31,6 +32,9 @@ export interface RenderState {
     torchSwingTimer: number;
     kickTimer: number;
     kettlebellTimer: number;
+    coughTimer: number;
+    serenadeTimer: number;
+    speedBoostTimer: number;
     shoutTimer: number;
     invulnTimer: number;
     horseMounted: boolean;
@@ -45,12 +49,16 @@ export interface RenderState {
     animPhase: number;
     invulnTimer: number;
     mounted: boolean;
+    pepperSprayTimer: number;
+    pepperAngle: number;
+    handbagTimer: number;
   };
   nicoArrived: boolean;
   terminator: TerminatorEvent;
   crowd: CrowdAgent[];
   arrows: ArrowProjectile[];
   particles: Particle[];
+  pickups: ArenaPickup[];
   bubbles: SpeechBubble[];
 }
 
@@ -105,10 +113,15 @@ export function renderArena(
   type DrawItem = { y: number; draw: () => void };
   const items: DrawItem[] = [];
 
+  // Arena floor pickups
+  for (const pk of state.pickups) {
+    drawPickup(ctx, pk, state.time);
+  }
+
   for (const agent of state.crowd) {
     items.push({
       y: agent.y,
-      draw: () => drawCrowdAgent(ctx, agent),
+      draw: () => drawCrowdAgent(ctx, agent, state.time),
     });
   }
 
@@ -123,7 +136,10 @@ export function renderArena(
           state.aleftina.vx,
           state.aleftina.animPhase,
           state.aleftina.invulnTimer,
-          state.time
+          state.time,
+          state.aleftina.pepperSprayTimer,
+          state.aleftina.pepperAngle,
+          state.aleftina.handbagTimer
         ),
     });
   }
@@ -151,7 +167,9 @@ export function renderArena(
               null,
               0,
               p.kickTimer,
-              p.kettlebellTimer
+              p.kettlebellTimer,
+              p.coughTimer,
+              state.time
             );
           }
         } else if (state.character === 'fyodor') {
@@ -163,6 +181,7 @@ export function renderArena(
             p.animPhase,
             p.loveTimer > 0,
             p.shortsOffTimer > 0,
+            p.serenadeTimer > 0,
             p.invulnTimer,
             state.time
           );
@@ -176,7 +195,10 @@ export function renderArena(
               p.facingY,
               p.animPhase,
               p.protectorLoadout === 'bow',
-              state.time
+              state.time,
+              state.aleftina.pepperSprayTimer,
+              state.aleftina.pepperAngle,
+              state.aleftina.handbagTimer
             );
           } else {
             drawMuscularNico(
@@ -192,7 +214,9 @@ export function renderArena(
               p.protectorLoadout,
               p.torchSwingTimer,
               p.kickTimer,
-              0
+              0,
+              0,
+              state.time
             );
           }
         }
@@ -210,7 +234,7 @@ export function renderArena(
     drawArrow(ctx, arrow);
   }
 
-  // Particles (hearts, embers, dust, shockwave rings)
+  // Particles (hearts, embers, dust, shockwave rings, notes, cough, pepper, popups)
   for (const pt of state.particles) {
     drawParticle(ctx, pt);
   }
@@ -279,8 +303,71 @@ function drawGroundShadow(
   ctx.restore();
 }
 
-function drawCrowdAgent(ctx: CanvasRenderingContext2D, agent: CrowdAgent) {
-  const { x, y, gender, mood, animPhase, scale, hitFlash, fallenTimer } = agent;
+function drawPickup(
+  ctx: CanvasRenderingContext2D,
+  pk: ArenaPickup,
+  time: number
+) {
+  const bob = Math.sin(time * 4.5 + pk.id) * 3.5;
+  const fade = pk.life < 2 ? Math.max(0.25, Math.abs(Math.sin(time * 12))) : 1;
+
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.translate(pk.x, pk.y);
+
+  // Dashed ink ring on floor
+  ctx.strokeStyle = pk.kind === 'heart' ? RED : ORANGE;
+  ctx.lineWidth = 1.8;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 15, 6.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.translate(0, -10 + bob);
+
+  if (pk.kind === 'heart') {
+    ctx.fillStyle = RED;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.bezierCurveTo(-11, 0, -6, -9, 0, -2.5);
+    ctx.bezierCurveTo(6, -9, 11, 0, 0, 8);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Comic coffee cup pickup
+    ctx.fillStyle = WHITE;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-7, -6, 13, 12, 2.5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(7.5, -0.5, 3.2, -Math.PI * 0.5, Math.PI * 0.5);
+    ctx.stroke();
+
+    ctx.fillStyle = ORANGE;
+    ctx.fillRect(-5.5, -5, 10, 3);
+
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-2.5, -9);
+    ctx.quadraticCurveTo(-4, -12, -1.5, -14);
+    ctx.moveTo(2, -9);
+    ctx.quadraticCurveTo(0.5, -12, 3, -14);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawCrowdAgent(ctx: CanvasRenderingContext2D, agent: CrowdAgent, time: number) {
+  const { x, y, gender, mood, animPhase, scale, hitFlash, fallenTimer, slowTimer } = agent;
   const isFallen = fallenTimer > 0;
   const isPanicked =
     mood === 'panic' || mood === 'flee' || mood === 'gasping';
@@ -401,6 +488,16 @@ function drawCrowdAgent(ctx: CanvasRenderingContext2D, agent: CrowdAgent) {
     ctx.stroke();
   }
 
+  // Pepper-spray dizzy spicy swirl above head when slowed
+  if (slowTimer > 0 && !isFallen) {
+    ctx.strokeStyle = ORANGE;
+    ctx.lineWidth = 1.8;
+    const sw = Math.sin(time * 12 + agent.id) * 2.5;
+    ctx.beginPath();
+    ctx.ellipse(sw, -42, 6, 2.4, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   ctx.restore();
 }
 
@@ -417,7 +514,9 @@ function drawMuscularNico(
   loadout: ProtectorLoadout | null,
   torchSwingTimer: number,
   kickTimer: number,
-  kettlebellTimer: number
+  kettlebellTimer: number,
+  coughTimer: number,
+  time: number
 ) {
   const dir = facingX >= 0 ? 1 : -1;
   const stride = Math.sin(animPhase) * 8;
@@ -455,7 +554,8 @@ function drawMuscularNico(
     ctx.restore();
   }
 
-  ctx.translate(0, -bob - jumpZ);
+  const coughShake = coughTimer > 0 ? Math.sin(time * 42) * 1.8 : 0;
+  ctx.translate(coughShake, -bob - jumpZ);
   if (invulnTimer > 0 && Math.floor(invulnTimer * 16) % 2 === 0) {
     ctx.globalAlpha = 0.55;
   }
@@ -632,6 +732,23 @@ function drawMuscularNico(
   ctx.stroke();
   ctx.restore();
 
+  // Comic coughing fit lines & hand near mouth
+  if (coughTimer > 0) {
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    const pulse = Math.abs(Math.sin(time * 24));
+    ctx.beginPath();
+    ctx.moveTo(10 * dir, -42);
+    ctx.lineTo((17 + pulse * 5) * dir, -45);
+    ctx.moveTo(11 * dir, -39);
+    ctx.lineTo((19 + pulse * 5) * dir, -39);
+    ctx.moveTo(10 * dir, -36);
+    ctx.lineTo((16 + pulse * 4) * dir, -33);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   // Kettlebell Swing orbiting Niko during the 3-second superpower
   if (kettlebellTimer > 0) {
     const orbitAngle = (3.0 - kettlebellTimer) * 11.5;
@@ -785,6 +902,7 @@ function drawSkinnyFyodor(
   animPhase: number,
   isTalkingLove: boolean,
   isShortsOff: boolean,
+  isSerenading: boolean,
   invulnTimer: number,
   time: number
 ) {
@@ -796,14 +914,14 @@ function drawSkinnyFyodor(
   ctx.translate(x, y);
   drawGroundShadow(ctx, 0, 0, 10, 4.5);
 
-  if (isTalkingLove) {
+  if (isTalkingLove || isSerenading) {
     ctx.save();
-    ctx.strokeStyle = RED;
+    ctx.strokeStyle = isSerenading ? '#141414' : RED;
     ctx.lineWidth = 2;
-    ctx.globalAlpha = 0.45 + Math.sin(time * 8) * 0.2;
+    ctx.globalAlpha = 0.42 + Math.sin(time * 8) * 0.2;
     ctx.setLineDash([6, 6]);
     ctx.beginPath();
-    ctx.arc(0, -18, 46, 0, Math.PI * 2);
+    ctx.arc(0, -18, isSerenading ? 54 : 46, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -881,7 +999,14 @@ function drawSkinnyFyodor(
 
   // Arms
   ctx.beginPath();
-  if (isTalkingLove) {
+  if (isSerenading) {
+    // Strumming guitar arms
+    const strum = Math.sin(time * 22) * 3.5;
+    ctx.moveTo(-5, -29);
+    ctx.lineTo(-10 * dir, -21);
+    ctx.moveTo(5, -29);
+    ctx.lineTo(3 * dir, -22 + strum);
+  } else if (isTalkingLove) {
     // Clasped romantic plea hands
     ctx.moveTo(-5, -29);
     ctx.lineTo(2 * dir, -24);
@@ -900,6 +1025,45 @@ function drawSkinnyFyodor(
     ctx.lineTo(10, -20 + stride * 0.4);
   }
   ctx.stroke();
+
+  // Acoustic Guitar held across Fyodor's chest during Love Serenade!
+  if (isSerenading) {
+    ctx.save();
+    ctx.translate(1 * dir, -22);
+    ctx.rotate(-0.42 * dir);
+
+    // Guitar wooden body (figure-8)
+    ctx.fillStyle = '#FDBA74';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(-3 * dir, 1, 6.2, 5.0, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(3.2 * dir, 0, 4.6, 3.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Soundhole
+    ctx.fillStyle = INK;
+    ctx.beginPath();
+    ctx.arc(0.5 * dir, 0.4, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Neck & tuning headstock
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(5 * dir, 0);
+    ctx.lineTo(18 * dir, 0);
+    ctx.stroke();
+
+    ctx.fillStyle = INK;
+    ctx.fillRect(17.5 * dir - 1.5, -2.2, 3.5, 4.4);
+    ctx.restore();
+  }
 
   // Clearly recognizable two-legged shorts held aloft in Fyodor's hand
   if (isShortsOff) {
@@ -970,7 +1134,10 @@ function drawAleftina(
   vx: number,
   animPhase: number,
   invulnTimer: number,
-  time: number
+  time: number,
+  pepperSprayTimer: number,
+  pepperAngle: number,
+  handbagTimer: number
 ) {
   const dir = vx >= -5 ? 1 : -1;
   const stride = Math.sin(animPhase) * 6.5;
@@ -1022,14 +1189,75 @@ function drawAleftina(
   ctx.stroke();
   ctx.restore();
 
-  // Waving panic arms
+  // Waving panic arms (or spraying / swinging handbag!)
   const wave = Math.sin(time * 12) * 3;
   ctx.beginPath();
   ctx.moveTo(-6, -24);
   ctx.lineTo(-12, -29 + wave);
   ctx.moveTo(6, -24);
-  ctx.lineTo(12, -29 - wave);
+  if (pepperSprayTimer > 0) {
+    ctx.lineTo(Math.cos(pepperAngle) * 14, -22 + Math.sin(pepperAngle) * 14);
+  } else {
+    ctx.lineTo(12, -29 - wave);
+  }
   ctx.stroke();
+
+  // Pepper spray canister + mist cone
+  if (pepperSprayTimer > 0) {
+    ctx.save();
+    ctx.translate(Math.cos(pepperAngle) * 14, -22 + Math.sin(pepperAngle) * 14);
+    ctx.rotate(pepperAngle);
+    ctx.fillStyle = RED;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.fillRect(-2, -4, 5, 8);
+    ctx.strokeRect(-2, -4, 5, 8);
+
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(3, -1);
+    ctx.lineTo(66, -24);
+    ctx.lineTo(66, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Sweeping Handbag Swing arc & bright yellow handbag
+  if (handbagTimer > 0) {
+    const p = 1 - handbagTimer / 0.38;
+    const bagAngle = -Math.PI * 0.9 + p * Math.PI * 2.1;
+    const bx = Math.cos(bagAngle) * 28;
+    const by = -20 + Math.sin(bagAngle) * 24;
+
+    ctx.save();
+    ctx.strokeStyle = YELLOW;
+    ctx.lineWidth = 5;
+    ctx.globalAlpha = 0.65;
+    ctx.beginPath();
+    ctx.arc(0, -20, 28, bagAngle - 1.4, bagAngle);
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(6 * dir, -24);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+
+    ctx.translate(bx, by);
+    ctx.rotate(bagAngle + Math.PI * 0.5);
+    ctx.fillStyle = YELLOW;
+    ctx.beginPath();
+    ctx.roundRect(-7, -5, 14, 10, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, -5, 4, Math.PI, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Head
   ctx.beginPath();
@@ -1063,7 +1291,10 @@ function drawNicoAndAleftinaOnHorse(
   facingY: number,
   animPhase: number,
   hasBow: boolean,
-  time: number
+  time: number,
+  pepperSprayTimer: number,
+  pepperAngle: number,
+  handbagTimer: number
 ) {
   const dir = facingX >= 0 ? 1 : -1;
   const gallop = Math.sin(animPhase * 1.5) * 7;
@@ -1196,6 +1427,44 @@ function drawNicoAndAleftinaOnHorse(
     ctx.restore();
   }
 
+  // Aleftina's Pepper Spray & Handbag Swing from horseback!
+  if (pepperSprayTimer > 0) {
+    ctx.save();
+    ctx.translate(Math.cos(pepperAngle) * 16, -34 + Math.sin(pepperAngle) * 12);
+    ctx.rotate(pepperAngle);
+    ctx.fillStyle = 'rgba(249, 115, 22, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(68, -24);
+    ctx.lineTo(68, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  if (handbagTimer > 0) {
+    const p = 1 - handbagTimer / 0.38;
+    const bagAngle = -Math.PI * 0.9 + p * Math.PI * 2.1;
+    const bx = Math.cos(bagAngle) * 34;
+    const by = -32 + Math.sin(bagAngle) * 28;
+    ctx.save();
+    ctx.strokeStyle = YELLOW;
+    ctx.lineWidth = 5;
+    ctx.globalAlpha = 0.65;
+    ctx.beginPath();
+    ctx.arc(0, -32, 34, bagAngle - 1.4, bagAngle);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = YELLOW;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.translate(bx, by);
+    ctx.beginPath();
+    ctx.roundRect(-7, -5, 14, 10, 2.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
@@ -1275,6 +1544,42 @@ function drawParticle(ctx: CanvasRenderingContext2D, pt: Particle) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('$', 0, 0.5);
+  } else if (pt.kind === 'music') {
+    ctx.translate(pt.x, pt.y);
+    ctx.fillStyle = pt.color;
+    ctx.strokeStyle = pt.color;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(-2, 2, 3.2, 2.3, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0.8, 2);
+    ctx.lineTo(0.8, -8);
+    ctx.quadraticCurveTo(5, -7, 4.5, -3.5);
+    ctx.stroke();
+  } else if (pt.kind === 'cough') {
+    ctx.fillStyle = pt.color;
+    ctx.strokeStyle = '#78716C';
+    ctx.lineWidth = 1.4;
+    const r = pt.size * (1.25 - alpha * 0.35);
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (pt.kind === 'pepper') {
+    ctx.fillStyle = pt.color;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, pt.size * (0.6 + (1 - alpha) * 0.8), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (pt.kind === 'pop' && pt.text) {
+    ctx.font = `800 ${pt.size}px "Bricolage Grotesque", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = WHITE;
+    ctx.strokeText(pt.text, pt.x, pt.y);
+    ctx.fillStyle = pt.color;
+    ctx.fillText(pt.text, pt.x, pt.y);
   } else if (pt.kind === 'ember' || pt.kind === 'spark') {
     ctx.fillStyle = pt.color;
     ctx.strokeStyle = INK;
