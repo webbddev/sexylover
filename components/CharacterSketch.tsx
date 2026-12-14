@@ -52,19 +52,26 @@ export function CharacterSketch({ character }: { character: CharacterId }) {
           stroke="#141414"
           strokeWidth="3.2"
         />
-        {/* Curly Hair */}
+        {/* Curly Comic Hair */}
         <path
-          d="M47 26 C44 19 49 14 54 17 C55 11 63 11 65 16 C70 13 76 18 73 25 C71 21 67 21 65 23 C62 19 57 19 55 23 C52 20 49 22 47 26 Z"
+          d="M46.5 29 C41 26 41.5 18 47 18 C45 12 52 8.5 56 12.5 C57 7.5 64 7.5 65 12.5 C69 8.5 76 12 73.5 18 C79 18 79.5 26 73.5 29 C71.5 24 68 21.5 65 23.5 C62 19.5 58 19.5 55 23.5 C52 21.5 48.5 24 46.5 29 Z"
           fill="#141414"
           stroke="#141414"
-          strokeWidth="1.8"
+          strokeWidth="2"
           strokeLinejoin="round"
         />
         <path
-          d="M50 18 Q53 14 57 17 M60 15 Q63 12 67 16"
+          d="M47 22.5 C46 19.5 50.2 19 50 21.6 C49.8 23.3 47.6 23.2 48.3 21.8 M53.2 16.8 C52.2 13.5 56.8 13 56.5 15.8 C56.2 17.6 54 17.5 54.6 16 M59.8 15.2 C59.2 11.8 63.8 11.8 63.2 14.8 C62.8 16.8 60.2 16.6 61 15 M65.8 17.2 C65.8 14 70 14.5 69.2 17.2 C68.6 19 66.2 18.8 67 17.3 M70.5 22.8 C71 19.6 74.5 20.6 73.2 23 C72.2 24.4 70.6 23.9 71.2 22.5"
           fill="none"
           stroke="#FFFFFF"
-          strokeWidth="1.4"
+          strokeWidth="1.65"
+          strokeLinecap="round"
+        />
+        <path
+          d="M45 16.5 Q41 12.5 45.5 10.5 Q48.5 9.5 48 12.5 M75 16.5 Q79 12.5 74.5 10.5 Q71.5 9.5 72 12.5"
+          fill="none"
+          stroke="#141414"
+          strokeWidth="1.9"
           strokeLinecap="round"
         />
       </svg>
@@ -104,13 +111,14 @@ export function CharacterSketch({ character }: { character: CharacterId }) {
           strokeWidth="3"
           strokeLinejoin="round"
         />
-        {/* Chest hair curls */}
+        {/* Curly comic chest hair */}
         <path
-          d="M56.5 52 Q58.5 55 60 52 Q61.5 55 63.5 52 M58 55.5 Q60 58 62 55.5"
+          d="M53.6 50.5 C54.4 53.8 57.6 53.6 57.2 50.4 C56.9 48.4 55 49.4 56.5 51.8 C57.8 54 61.8 54 62.8 51.1 C63.5 48.9 61.1 48.9 61.6 51.5 C62 53.8 65.6 53.8 66.4 50.5 M55 55.8 C55.8 58.7 59 58.5 59.5 55.6 C59.8 54 58 54.5 58.8 56.8 C59.6 59 63.4 59 64.8 55.8 M57.4 60.6 C58.4 63.2 61.8 63.2 62.6 60.6 M59.4 63.4 C61.4 64.4 61.4 66.3 59.4 66.8 C58.2 67.2 59.5 68.5 60.8 68"
           fill="none"
           stroke="#141414"
-          strokeWidth="1.6"
+          strokeWidth="1.85"
           strokeLinecap="round"
+          strokeLinejoin="round"
         />
         {/* Arms */}
         <path

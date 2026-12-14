@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { motion, AnimatePresence } from 'motion/react';
+import minimalLoveLogo from '@/src/assets/images/minimal_love_logo_1797284062127.jpg';
 import {
   Crosshair,
   Flame,
@@ -273,9 +275,18 @@ export function CrowdshiftGame() {
           <button
             type="button"
             onClick={() => engineRef.current?.returnToMenu()}
-            className="font-[family-name:var(--font-bricolage)] text-lg sm:text-xl font-extrabold tracking-tight text-[#141414] whitespace-nowrap shrink-0 cursor-pointer"
+            aria-label="Return to character selection"
+            className="group relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer"
           >
-            Crowdshift
+            <Image
+              src={minimalLoveLogo}
+              alt="Fight for Love Emblem"
+              width={44}
+              height={44}
+              referrerPolicy="no-referrer"
+              className="h-full w-full scale-[1.55] object-contain mix-blend-multiply"
+              priority
+            />
           </button>
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#57534E]">

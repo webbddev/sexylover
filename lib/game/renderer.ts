@@ -604,13 +604,14 @@ function drawMuscularNico(
   ctx.fill();
   ctx.stroke();
 
-  // Curly hair curls crowning Niko's head
+  // Curly comic hair curls crowning Niko's head
   const curls = [
-    [-7.5, -45.5, 3.3],
-    [-4.5, -49.5, 3.6],
-    [0, -51, 3.8],
-    [4.5, -49.5, 3.6],
-    [7.5, -45.5, 3.3],
+    [-8.6, -44.2, 3.6],
+    [-6.6, -48.5, 4.0],
+    [-2.4, -51.4, 4.2],
+    [2.4, -51.4, 4.2],
+    [6.6, -48.5, 4.0],
+    [8.6, -44.2, 3.6],
   ];
   ctx.fillStyle = INK;
   for (const [cx, cy, r] of curls) {
@@ -618,6 +619,18 @@ function drawMuscularNico(
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
   }
+  // White comic curl coil highlights inside Niko's curly hair
+  ctx.save();
+  ctx.strokeStyle = WHITE;
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.arc(-6.0, -47.8, 2.0, 0.2, Math.PI * 1.45);
+  ctx.moveTo(0, -51);
+  ctx.arc(0, -50.6, 2.1, -0.2, Math.PI * 1.35);
+  ctx.moveTo(6.5, -47.8);
+  ctx.arc(6.0, -47.8, 2.0, 0.4, Math.PI * 1.6);
+  ctx.stroke();
+  ctx.restore();
 
   // Kettlebell Swing orbiting Niko during the 3-second superpower
   if (kettlebellTimer > 0) {
@@ -847,16 +860,22 @@ function drawSkinnyFyodor(
   ctx.fill();
   ctx.stroke();
 
-  // Hand-drawn chest hair curls on Fyodor's chest
+  // Hand-drawn comic curly chest hair on Fyodor's chest
   ctx.save();
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.3;
+  ctx.lineWidth = 1.45;
   ctx.beginPath();
-  ctx.moveTo(-2.6, -27.5);
-  ctx.quadraticCurveTo(-1.2, -25.2, 0, -27.5);
-  ctx.quadraticCurveTo(1.2, -25.2, 2.6, -27.5);
-  ctx.moveTo(-1.6, -24.8);
-  ctx.quadraticCurveTo(0, -22.8, 1.6, -24.8);
+  ctx.moveTo(-3.9, -28.6);
+  ctx.bezierCurveTo(-3.3, -25.8, -0.8, -26.0, -1.1, -28.5);
+  ctx.bezierCurveTo(-1.3, -29.8, -2.5, -28.8, -1.2, -26.8);
+  ctx.bezierCurveTo(-0.2, -25.4, 2.0, -25.6, 2.2, -28.4);
+  ctx.bezierCurveTo(2.4, -29.6, 0.9, -29.2, 1.5, -27.2);
+  ctx.bezierCurveTo(2.0, -25.6, 3.8, -26.0, 3.9, -28.6);
+  ctx.moveTo(-2.6, -24.4);
+  ctx.quadraticCurveTo(-1.2, -22.0, 0, -24.3);
+  ctx.quadraticCurveTo(1.2, -22.0, 2.6, -24.4);
+  ctx.moveTo(-1.1, -21.8);
+  ctx.quadraticCurveTo(0, -19.8, 1.1, -21.8);
   ctx.stroke();
   ctx.restore();
 
