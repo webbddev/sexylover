@@ -173,6 +173,8 @@ export function CrowdshiftGame() {
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      soundEngine.stopSerenadeMusic();
+      soundEngine.stopLoveTalkAudio();
       engineRef.current = null;
     };
   }, []);

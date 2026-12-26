@@ -162,6 +162,10 @@ export class CrowdGameEngine {
     this.score = 0;
     this.isNewBest = false;
     this.phase = 'PLAYING';
+    if (character === 'fyodor') {
+      soundEngine.preloadSerenadeMusic();
+      soundEngine.preloadLoveTalkAudio();
+    }
     this.setupWave(1);
     this.emitHud();
   }
@@ -177,9 +181,13 @@ export class CrowdGameEngine {
   public togglePause() {
     if (this.phase === 'PLAYING') {
       this.phase = 'PAUSED';
+      soundEngine.pauseSerenadeMusic();
+      soundEngine.pauseLoveTalkAudio();
       this.emitHud();
     } else if (this.phase === 'PAUSED') {
       this.phase = 'PLAYING';
+      soundEngine.resumeSerenadeMusic();
+      soundEngine.resumeLoveTalkAudio();
       this.emitHud();
     }
   }
@@ -189,6 +197,8 @@ export class CrowdGameEngine {
     this.keys.clear();
     this.virtualMove = { x: 0, y: 0 };
     this.holdPrimaryAttack = false;
+    soundEngine.stopSerenadeMusic();
+    soundEngine.stopLoveTalkAudio();
     this.emitHud();
   }
 
@@ -439,17 +449,17 @@ export class CrowdGameEngine {
         // Romantic Dash
         this.cd1 = 2.0;
         this.dashTimer = 0.48;
-        this.loveTimer = 0; // moving/dashing breaks love trance
+        this.cancelLoveTalk(); // moving/dashing breaks love trance
         soundEngine.playDash();
         this.spawnDust(this.px, this.py, 8);
       } else if (slot === 2 && this.cd2 <= 0) {
-        // Talk About Love
-        this.cd2 = 5.6;
-        this.loveTimer = 3.5;
+        // Talk About Love (6 seconds with attached gibberish audio)
+        this.cd2 = 6.5;
+        this.loveTimer = 6.0;
         this.fyodorLureGrace = 0.65;
         this.pvx = 0;
         this.pvy = 0;
-        soundEngine.playLoveGibberish();
+        soundEngine.startLoveTalkAudio();
         const loveLines = [
           'Bloo-ba-shmoo-la-amore!',
           'My heart aches for love...',
@@ -469,7 +479,7 @@ export class CrowdGameEngine {
           const d = Math.hypot(agent.x - this.px, agent.y - this.py);
           if (d < 370 && Math.random() < 0.48) {
             agent.mood = 'lured';
-            agent.moodTimer = 3.2;
+            agent.moodTimer = 5.5;
           }
         }
       } else if (slot === 3 && this.cd3 <= 0) {
@@ -477,7 +487,7 @@ export class CrowdGameEngine {
         this.cd3 = 6.8;
         this.shortsOffTimer = 3.5;
         this.fyodorLureGrace = 0.65;
-        this.loveTimer = 0;
+        this.cancelLoveTalk();
         soundEngine.playShortsSnap();
         this.spawnBubble(
           'Behold! No shorts!',
@@ -526,7 +536,7 @@ export class CrowdGameEngine {
         this.cd4 = 6.5;
         this.throwNotesTimer = 3.0;
         this.fyodorLureGrace = 0.72;
-        this.loveTimer = 0;
+        this.cancelLoveTalk();
         soundEngine.playThrowNotes();
         this.spawnBubble(
           'Catch these notes!',
@@ -571,13 +581,13 @@ export class CrowdGameEngine {
           }
         }
       } else if (slot === 5 && this.cd5 <= 0) {
-        // L-key Superpower: Love Serenade — Fyodor pulls out and plays the guitar!
+        // L-key Superpower: Love Serenade — Fyodor pulls out and plays the guitar for 7s with music!
         this.cd5 = 7.5;
-        this.serenadeTimer = 4.2;
-        this.serenadeStrumTimer = 1.6;
+        this.serenadeTimer = 7.0;
+        this.serenadeStrumTimer = 0;
         this.fyodorLureGrace = 0.78;
-        this.loveTimer = 0;
-        soundEngine.playGuitarSerenade();
+        this.cancelLoveTalk();
+        soundEngine.startSerenadeMusic();
         this.spawnBubble(
           '♪ Serenade for my love! ♪',
           this.px,
@@ -605,7 +615,7 @@ export class CrowdGameEngine {
           const d = Math.hypot(agent.x - this.px, agent.y - this.py);
           if (d < 440 && Math.random() < 0.62) {
             agent.mood = 'lured';
-            agent.moodTimer = 3.6;
+            agent.moodTimer = 6.5;
             if (charmed < 3 && Math.random() < 0.16) {
               charmed++;
               this.spawnBubble(
@@ -964,7 +974,7 @@ export class CrowdGameEngine {
     this.jumpTimer = 0;
     this.shoveFlash = 0;
     this.wolfTimer = 0;
-    this.loveTimer = 0;
+    this.cancelLoveTalk();
     this.shortsOffTimer = 0;
     this.throwNotesTimer = 0;
     this.dashTimer = 0;
@@ -976,6 +986,7 @@ export class CrowdGameEngine {
     this.coughPuffTimer = 0;
     this.serenadeTimer = 0;
     this.serenadeStrumTimer = 0;
+    soundEngine.stopSerenadeMusic();
     this.pepperSprayTimer = 0;
     this.handbagTimer = 0;
     this.speedBoostTimer = 0;
@@ -1265,13 +1276,13 @@ export class CrowdGameEngine {
       }
     }
 
-    // Active Fyodor Guitar Serenade emits musical notes & second romantic strum
+    // Active Fyodor Guitar Serenade plays attached music for 7s, fades out cleanly, and emits notes
     if (this.character === 'fyodor' && this.serenadeTimer > 0) {
       this.serenadeTimer = Math.max(0, this.serenadeTimer - dt);
-      this.serenadeStrumTimer -= dt;
-      if (this.serenadeStrumTimer <= 0 && this.serenadeTimer > 0.5) {
-        this.serenadeStrumTimer = 1.9;
-        soundEngine.playGuitarSerenade();
+      if (this.serenadeTimer <= 0) {
+        soundEngine.stopSerenadeMusic();
+      } else if (this.serenadeTimer < 0.6) {
+        soundEngine.setSerenadeVolumeScale(this.serenadeTimer / 0.6);
       }
       if (Math.random() < 0.22) {
         this.particles.push({
@@ -1359,6 +1370,11 @@ export class CrowdGameEngine {
 
     if (this.loveTimer > 0) {
       this.loveTimer = Math.max(0, this.loveTimer - dt);
+      if (this.loveTimer <= 0) {
+        soundEngine.stopLoveTalkAudio();
+      } else if (this.loveTimer < 0.5) {
+        soundEngine.setLoveTalkVolumeScale(this.loveTimer / 0.5);
+      }
       if (Math.random() < 0.25) {
         this.particles.push({
           x: this.px + (Math.random() - 0.5) * 44,
@@ -1515,7 +1531,7 @@ export class CrowdGameEngine {
 
     // Moving interrupts Fyodor's stationary "Talk About Love" pose if moving deliberately
     if (this.character === 'fyodor' && this.loveTimer > 0 && len > 0.2) {
-      this.loveTimer = 0;
+      this.cancelLoveTalk();
     }
 
     let speed = 225;
@@ -2296,9 +2312,16 @@ export class CrowdGameEngine {
     this.shakeMag = Math.max(this.shakeMag, mag);
   }
 
+  private cancelLoveTalk() {
+    this.loveTimer = 0;
+    soundEngine.stopLoveTalkAudio();
+  }
+
   private finishWaveClear() {
     this.phase = 'WAVE_CLEAR';
     this.score += 300 * this.wave;
+    soundEngine.stopSerenadeMusic();
+    soundEngine.stopLoveTalkAudio();
     soundEngine.playWaveClear();
     const res = saveRecordIfBetter(this.character, this.score, this.wave);
     this.isNewBest = this.isNewBest || res.isNewBest;
@@ -2307,6 +2330,8 @@ export class CrowdGameEngine {
 
   private finishGameOver() {
     this.phase = 'GAME_OVER';
+    soundEngine.stopSerenadeMusic();
+    soundEngine.stopLoveTalkAudio();
     soundEngine.playGameOver();
     const res = saveRecordIfBetter(this.character, this.score, this.wave);
     this.isNewBest = this.isNewBest || res.isNewBest;
@@ -2406,7 +2431,7 @@ export class CrowdGameEngine {
           label: 'Talk About Love',
           keyHint: 'J',
           cooldown: this.cd2,
-          maxCooldown: 6.0,
+          maxCooldown: 6.5,
           active: this.loveTimer > 0,
           activeRemaining: this.loveTimer,
         },

@@ -1,9 +1,26 @@
+const SERENADE_MUSIC_URL =
+  '/assets/aistudio/bombinsound-relaxing-romantic-chill-version-7-devil-eyes-632524_6dab9d9c.mp3';
+const SERENADE_BASE_VOLUME = 0.72;
+const LOVE_TALK_AUDIO_URL =
+  '/assets/aistudio/sdking79-man-talking-unintelligibly-1-546038_ba1ebbf3.mp3';
+const LOVE_TALK_BASE_VOLUME = 0.85;
+
 class ComicSoundEngine {
   private ctx: AudioContext | null = null;
   private muted = false;
+  private serenadeAudio: HTMLAudioElement | null = null;
+  private serenadeActive = false;
+  private loveTalkAudio: HTMLAudioElement | null = null;
+  private loveTalkActive = false;
 
   public setMuted(muted: boolean) {
     this.muted = muted;
+    if (this.serenadeAudio) {
+      this.serenadeAudio.muted = muted;
+    }
+    if (this.loveTalkAudio) {
+      this.loveTalkAudio.muted = muted;
+    }
   }
 
   public isMuted(): boolean {
@@ -587,6 +604,124 @@ class ComicSoundEngine {
       noise.connect(bp).connect(nGain).connect(ctx.destination);
       noise.start(t);
     });
+  }
+
+  private ensureSerenadeAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return null;
+    }
+    if (!this.serenadeAudio) {
+      const audio = new Audio(SERENADE_MUSIC_URL);
+      audio.preload = 'auto';
+      audio.loop = false;
+      audio.volume = SERENADE_BASE_VOLUME;
+      audio.muted = this.muted;
+      this.serenadeAudio = audio;
+    }
+    return this.serenadeAudio;
+  }
+
+  public preloadSerenadeMusic() {
+    this.ensureSerenadeAudio();
+  }
+
+  public startSerenadeMusic() {
+    const audio = this.ensureSerenadeAudio();
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = SERENADE_BASE_VOLUME;
+    audio.muted = this.muted;
+    this.serenadeActive = true;
+    void audio.play().catch(() => {
+      // Ignore autoplay rejections when playback isn't permitted
+    });
+  }
+
+  public setSerenadeVolumeScale(scale: number) {
+    if (!this.serenadeAudio) return;
+    const clamped = Math.max(0, Math.min(1, scale));
+    this.serenadeAudio.volume = SERENADE_BASE_VOLUME * clamped;
+  }
+
+  public pauseSerenadeMusic() {
+    if (!this.serenadeAudio || !this.serenadeActive) return;
+    this.serenadeAudio.pause();
+  }
+
+  public resumeSerenadeMusic() {
+    if (!this.serenadeAudio || !this.serenadeActive) return;
+    this.serenadeAudio.muted = this.muted;
+    void this.serenadeAudio.play().catch(() => {
+      // Ignore resume rejections
+    });
+  }
+
+  public stopSerenadeMusic() {
+    this.serenadeActive = false;
+    if (!this.serenadeAudio) return;
+    this.serenadeAudio.pause();
+    this.serenadeAudio.currentTime = 0;
+    this.serenadeAudio.volume = SERENADE_BASE_VOLUME;
+  }
+
+  private ensureLoveTalkAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return null;
+    }
+    if (!this.loveTalkAudio) {
+      const audio = new Audio(LOVE_TALK_AUDIO_URL);
+      audio.preload = 'auto';
+      audio.loop = false;
+      audio.volume = LOVE_TALK_BASE_VOLUME;
+      audio.muted = this.muted;
+      this.loveTalkAudio = audio;
+    }
+    return this.loveTalkAudio;
+  }
+
+  public preloadLoveTalkAudio() {
+    this.ensureLoveTalkAudio();
+  }
+
+  public startLoveTalkAudio() {
+    const audio = this.ensureLoveTalkAudio();
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = LOVE_TALK_BASE_VOLUME;
+    audio.muted = this.muted;
+    this.loveTalkActive = true;
+    void audio.play().catch(() => {
+      // Ignore autoplay rejections when playback isn't permitted
+    });
+  }
+
+  public setLoveTalkVolumeScale(scale: number) {
+    if (!this.loveTalkAudio) return;
+    const clamped = Math.max(0, Math.min(1, scale));
+    this.loveTalkAudio.volume = LOVE_TALK_BASE_VOLUME * clamped;
+  }
+
+  public pauseLoveTalkAudio() {
+    if (!this.loveTalkAudio || !this.loveTalkActive) return;
+    this.loveTalkAudio.pause();
+  }
+
+  public resumeLoveTalkAudio() {
+    if (!this.loveTalkAudio || !this.loveTalkActive) return;
+    this.loveTalkAudio.muted = this.muted;
+    void this.loveTalkAudio.play().catch(() => {
+      // Ignore resume rejections
+    });
+  }
+
+  public stopLoveTalkAudio() {
+    this.loveTalkActive = false;
+    if (!this.loveTalkAudio) return;
+    this.loveTalkAudio.pause();
+    this.loveTalkAudio.currentTime = 0;
+    this.loveTalkAudio.volume = LOVE_TALK_BASE_VOLUME;
   }
 
   public playGuitarSerenade() {
