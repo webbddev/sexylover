@@ -66,12 +66,12 @@ const CHARACTERS: CharacterCardMeta[] = [
     role: 'Chase the Crowd',
     crowdRule: 'Female crowd flees screaming',
     summary:
-      'Skinny hopeless romantic chasing nearby ladies. Pause to talk about love, play a guitar serenade, or drop your shorts so they edge closer.',
+      'Skinny hopeless romantic chasing nearby ladies. Talk about love on the move, play a guitar serenade, or drop your shorts so they edge closer.',
     abilities: [
       'Sprint Lunge to tag (Space)',
       'Talk About Love lure (J)',
       'Drop Shorts (K) & Throw Notes (M)',
-      'Love Serenade guitar (L)',
+      'Love Serenade (L) & Club Fever (N)',
     ],
     accentBorder: 'hover:border-[#E11D48]',
   },
@@ -175,6 +175,9 @@ export function CrowdshiftGame() {
       window.cancelAnimationFrame(rafId);
       soundEngine.stopSerenadeMusic();
       soundEngine.stopLoveTalkAudio();
+      soundEngine.stopClubMusic();
+      soundEngine.stopShortsGong();
+      soundEngine.stopWolfHowl();
       engineRef.current = null;
     };
   }, []);
@@ -295,7 +298,7 @@ export function CrowdshiftGame() {
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#57534E]">
             <span className="whitespace-nowrap shrink-0">WASD or Arrows to Move</span>
             <span aria-hidden="true">·</span>
-            <span className="whitespace-nowrap shrink-0">Space / J / K / U / M / F / G / H / L / C / B for Abilities</span>
+            <span className="whitespace-nowrap shrink-0">Space / J / K / U / M / F / G / H / L / N / C / B for Abilities</span>
             <span aria-hidden="true">·</span>
             <span className="whitespace-nowrap shrink-0">1 / 2 / 3 to Swap Protector Gear</span>
           </nav>

@@ -14,6 +14,7 @@ export interface RenderState {
   height: number;
   character: CharacterId;
   time: number;
+  discoTimer: number;
   shakeX: number;
   shakeY: number;
   player: {
@@ -84,6 +85,15 @@ export function renderArena(
 
   // Subtle hand-drawn arena boundary & faint paper sketch marks
   drawArenaBackdrop(ctx, width, height, state.terminator);
+
+  // Club Fever nightclub dance floor transform behind characters
+  const discoAlpha =
+    state.discoTimer > 0
+      ? Math.min(1, state.discoTimer / 0.65, (6.0 - state.discoTimer + 0.08) / 0.35)
+      : 0;
+  if (discoAlpha > 0.01) {
+    drawDiscoFloor(ctx, width, height, state.time, discoAlpha);
+  }
 
   // Ground scorch mark after Terminator arrival
   if (state.nicoArrived && state.character === 'aleftina') {
@@ -182,6 +192,7 @@ export function renderArena(
             p.loveTimer > 0,
             p.shortsOffTimer > 0,
             p.serenadeTimer > 0,
+            state.discoTimer > 0,
             p.invulnTimer,
             state.time
           );
@@ -244,10 +255,248 @@ export function renderArena(
     drawTerminatorRim(ctx, state.terminator);
   }
 
+  // Overhead Club Fever mirror ball, sweeping light rays & speakers
+  if (discoAlpha > 0.01) {
+    drawDiscoCeilingAndLights(ctx, width, height, state.time, discoAlpha);
+  }
+
   // Comic Speech Bubbles on top of everything
   for (const bubble of state.bubbles) {
     drawSpeechBubble(ctx, bubble, width);
   }
+
+  ctx.restore();
+}
+
+function drawDiscoFloor(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  alpha: number
+) {
+  ctx.save();
+  // Clip cleanly inside the comic panel frame
+  ctx.beginPath();
+  ctx.rect(12, 12, width - 24, height - 24);
+  ctx.clip();
+
+  // Deep club dusk tint so neon tiles and white-filled comic characters pop crisply
+  ctx.fillStyle = `rgba(17, 10, 38, ${0.74 * alpha})`;
+  ctx.fillRect(12, 12, width - 24, height - 24);
+
+  // Beat pulse synced to ~128 BPM house track
+  const beatPos = time * 2.13;
+  const beatIndex = Math.floor(beatPos);
+  const beatPulse = Math.pow(Math.max(0, Math.cos((beatPos % 1) * Math.PI * 0.5)), 2.2);
+
+  // Checkered illuminated LED dance floor grid
+  const tile = Math.max(44, Math.min(64, Math.floor(width / 14)));
+  const cols = Math.ceil((width - 24) / tile);
+  const rows = Math.ceil((height - 24) / tile);
+  const palette = [
+    [236, 72, 153], // hot pink
+    [34, 211, 238], // electric cyan
+    [168, 85, 247], // ultraviolet
+    [250, 204, 21], // disco gold
+    [74, 222, 128], // neon lime
+  ];
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const tx = 12 + c * tile;
+      const ty = 12 + r * tile;
+      const colorIdx = (r * 3 + c * 2 + beatIndex) % palette.length;
+      const [cr, cg, cb] = palette[colorIdx];
+      const checkerBoost = (r + c + beatIndex) % 2 === 0 ? 0.34 : 0.14;
+      const tileAlpha = (checkerBoost + beatPulse * 0.16) * alpha;
+      ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${tileAlpha.toFixed(3)})`;
+      ctx.fillRect(tx + 2, ty + 2, tile - 4, tile - 4);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.12 * alpha})`;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tx + 2, ty + 2, tile - 4, tile - 4);
+    }
+  }
+
+  // Drifting elliptical mirror-ball light spots across the floor
+  for (let i = 0; i < 16; i++) {
+    const orbit = time * (0.45 + (i % 3) * 0.2) + i * 1.17;
+    const rx = width * (0.14 + ((i * 37) % 72) / 100);
+    const ry = height * (0.24 + ((i * 53) % 62) / 100);
+    const sx = rx + Math.cos(orbit) * 38;
+    const sy = ry + Math.sin(orbit * 0.85) * 24;
+    const [cr, cg, cb] = palette[i % palette.length];
+    ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${(0.22 + beatPulse * 0.18) * alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, 14 + beatPulse * 5, 7 + beatPulse * 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Pulsing club equalizer bars along the bottom inner frame
+  const barCount = Math.max(12, Math.floor((width - 80) / 22));
+  const barW = (width - 80) / barCount;
+  for (let i = 0; i < barCount; i++) {
+    const wave =
+      Math.abs(Math.sin(time * 7.5 + i * 0.65)) * 0.65 +
+      Math.abs(Math.cos(time * 4.2 - i * 0.4)) * 0.35;
+    const bh = 8 + wave * (22 + beatPulse * 14);
+    const [cr, cg, cb] = palette[i % palette.length];
+    ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${0.52 * alpha})`;
+    ctx.fillRect(40 + i * barW + 2, height - 14 - bh, Math.max(4, barW - 5), bh);
+  }
+
+  // Subtle glowing panel border
+  ctx.strokeStyle = `rgba(250, 204, 21, ${0.65 * alpha})`;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(12, 12, width - 24, height - 24);
+  ctx.restore();
+}
+
+function drawDiscoCeilingAndLights(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  time: number,
+  alpha: number
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(12, 12, width - 24, height - 24);
+  ctx.clip();
+
+  const beatPos = time * 2.13;
+  const beatPulse = Math.pow(Math.max(0, Math.cos((beatPos % 1) * Math.PI * 0.5)), 2.2);
+  const cx = width * 0.5;
+  const ballY = 48;
+  const ballR = 22;
+
+  // Sweeping spotlight cones from upper corners & ceiling
+  const beams = [
+    { ox: 36, oy: 18, angle: 0.72 + Math.sin(time * 1.9) * 0.36, color: '34, 211, 238' },
+    { ox: width - 36, oy: 18, angle: Math.PI - 0.72 + Math.cos(time * 1.7) * 0.36, color: '236, 72, 153' },
+    { ox: cx, oy: ballY, angle: Math.PI * 0.5 + Math.sin(time * 2.6) * 0.65, color: '250, 204, 21' },
+    { ox: cx, oy: ballY, angle: Math.PI * 0.5 - Math.cos(time * 2.2) * 0.72, color: '168, 85, 247' },
+  ];
+  for (const beam of beams) {
+    const spread = 0.14 + beatPulse * 0.04;
+    const len = Math.max(width, height) * 0.95;
+    const grad = ctx.createRadialGradient(beam.ox, beam.oy, 10, beam.ox, beam.oy, len * 0.85);
+    grad.addColorStop(0, `rgba(${beam.color}, ${0.26 * alpha})`);
+    grad.addColorStop(1, `rgba(${beam.color}, 0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(beam.ox, beam.oy);
+    ctx.lineTo(beam.ox + Math.cos(beam.angle - spread) * len, beam.oy + Math.sin(beam.angle - spread) * len);
+    ctx.lineTo(beam.ox + Math.cos(beam.angle + spread) * len, beam.oy + Math.sin(beam.angle + spread) * len);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Subtle vibrating corner speakers
+  const speakerScale = 1 + beatPulse * 0.1;
+  for (const sx of [38, width - 38]) {
+    ctx.save();
+    ctx.translate(sx, 48);
+    ctx.scale(speakerScale, speakerScale);
+    ctx.fillStyle = `rgba(20, 20, 20, ${0.92 * alpha})`;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.75 * alpha})`;
+    ctx.lineWidth = 2;
+    ctx.fillRect(-14, -22, 28, 44);
+    ctx.strokeRect(-14, -22, 28, 44);
+    ctx.fillStyle = `rgba(34, 211, 238, ${0.65 * alpha})`;
+    ctx.beginPath();
+    ctx.arc(0, -8, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = `rgba(236, 72, 153, ${0.7 * alpha})`;
+    ctx.beginPath();
+    ctx.arc(0, 9, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Hanging wire from ceiling
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx, 10);
+  ctx.lineTo(cx, ballY - ballR);
+  ctx.stroke();
+
+  // Outer halo glow around mirror ball
+  const halo = ctx.createRadialGradient(cx, ballY, ballR * 0.4, cx, ballY, ballR * 2.5);
+  halo.addColorStop(0, `rgba(255, 255, 255, ${0.55 * alpha})`);
+  halo.addColorStop(0.5, `rgba(236, 72, 153, ${0.2 * alpha})`);
+  halo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, ballY, ballR * 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Spinning Mirror Ball sphere with clipped rotating facet tiles
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, ballY, ballR, 0, Math.PI * 2);
+  ctx.fillStyle = '#E2E8F0';
+  ctx.fill();
+  ctx.clip();
+
+  const facetColors = ['#FFFFFF', '#FDE047', '#67E8F9', '#F472B6', '#C084FC', '#CBD5E1'];
+  const spinOffset = (time * 3.2) % 1;
+  for (let row = -3; row <= 3; row++) {
+    const ry = ballY + row * 6.5;
+    for (let col = -4; col <= 4; col++) {
+      const rx = cx + (col + spinOffset) * 7.2;
+      const shimmer = Math.floor(Math.abs(row * 7 + col * 5 + Math.floor(time * 9)));
+      ctx.fillStyle = facetColors[shimmer % facetColors.length];
+      ctx.fillRect(rx - 3.2, ry - 3, 6.4, 5.8);
+      ctx.strokeStyle = 'rgba(20, 20, 20, 0.35)';
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(rx - 3.2, ry - 3, 6.4, 5.8);
+    }
+  }
+  ctx.restore();
+
+  // Crisp comic outline around the mirror ball
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(cx, ballY, ballR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Star sparkles twinkling off the mirror ball
+  for (let i = 0; i < 4; i++) {
+    const ang = time * 2.4 + i * (Math.PI * 0.5);
+    const sx = cx + Math.cos(ang) * (ballR + 6 + (i % 2) * 8);
+    const sy = ballY + Math.sin(ang) * (ballR + 2);
+    const sr = 3.5 + Math.abs(Math.sin(time * 10 + i * 2.1)) * 4.5;
+    ctx.strokeStyle = i % 2 === 0 ? '#FFFFFF' : '#FDE047';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sx - sr, sy);
+    ctx.lineTo(sx + sr, sy);
+    ctx.moveTo(sx, sy - sr);
+    ctx.lineTo(sx, sy + sr);
+    ctx.stroke();
+  }
+
+  // Retro floating banner pill under mirror ball
+  ctx.fillStyle = '#141414';
+  ctx.strokeStyle = '#FACC15';
+  ctx.lineWidth = 2;
+  const bw = 118;
+  const bh = 20;
+  ctx.beginPath();
+  ctx.roundRect(cx - bw / 2, ballY + ballR + 8, bw, bh, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#FACC15';
+  ctx.font = '800 10.5px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('♪ CLUB FEVER ♪', cx, ballY + ballR + 18.5);
 
   ctx.restore();
 }
@@ -373,8 +622,26 @@ function drawCrowdAgent(ctx: CanvasRenderingContext2D, agent: CrowdAgent, time: 
     mood === 'panic' || mood === 'flee' || mood === 'gasping';
   const isLured = mood === 'lured';
   const isFrozen = mood === 'frozen';
-  const stride = isFrozen || isFallen ? 0 : Math.sin(animPhase) * 6;
-  const bob = isFrozen || isFallen ? 0 : Math.abs(Math.cos(animPhase)) * 2.2;
+  const isDancing = mood === 'dancing';
+  const isButtShaking = isDancing && gender === 'female' && agent.id % 10 < 3;
+  const danceStyle = agent.id % 4;
+  const danceBeat = time * 13.5 + agent.id * 1.4;
+  const twerkPulse = Math.sin(danceBeat * 2.0);
+  const hipSwing = isButtShaking ? Math.sin(danceBeat * 1.0) * 6.5 : 0;
+  const stride =
+    isFrozen || isFallen || isButtShaking
+      ? 0
+      : isDancing
+        ? Math.sin(danceBeat) * 7.5
+        : Math.sin(animPhase) * 6;
+  const bob =
+    isFrozen || isFallen
+      ? 0
+      : isButtShaking
+        ? Math.abs(twerkPulse) * 4.5
+        : isDancing
+          ? Math.abs(Math.sin(danceBeat)) * 6.5
+          : Math.abs(Math.cos(animPhase)) * 2.2;
   const dir = agent.vx >= -5 ? 1 : -1;
 
   ctx.save();
@@ -387,9 +654,36 @@ function drawCrowdAgent(ctx: CanvasRenderingContext2D, agent: CrowdAgent, time: 
     ctx.translate(0, -6);
     ctx.rotate(dir * 1.48);
   } else {
+    if (isDancing) {
+      // Glowing neon ring under each dancing lady
+      const ringColors = ['#F472B6', '#22D3EE', '#FACC15', '#C084FC'];
+      ctx.save();
+      ctx.strokeStyle = isButtShaking ? '#F43F5E' : ringColors[danceStyle];
+      ctx.lineWidth = isButtShaking ? 2.4 : 2;
+      ctx.globalAlpha = 0.78;
+      ctx.beginPath();
+      ctx.ellipse(
+        0,
+        1,
+        14 + Math.abs(Math.sin(danceBeat)) * (isButtShaking ? 6 : 4),
+        6,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
     // Solid black oval shadow under feet (signature reference look)
     drawGroundShadow(ctx, 0, 0, 11, 4.5);
     ctx.translate(0, -bob);
+    if (isButtShaking) {
+      // Lean forward slightly while keeping rear popped back
+      ctx.rotate(dir * 0.22 + twerkPulse * 0.08);
+    } else if (isDancing) {
+      // Funky hip sway & twist!
+      ctx.rotate(Math.sin(danceBeat * 0.5) * 0.24);
+    }
   }
 
   ctx.fillStyle = hitFlash > 0 ? '#FEE2E2' : isFrozen ? '#E0F2FE' : WHITE;
@@ -398,28 +692,67 @@ function drawCrowdAgent(ctx: CanvasRenderingContext2D, agent: CrowdAgent, time: 
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // Back leg
-  ctx.beginPath();
-  ctx.moveTo(-3, -12);
-  ctx.lineTo(-4 - stride * 0.7, -2);
-  ctx.lineTo(-1 - stride * 0.7, -1);
-  ctx.stroke();
+  if (isButtShaking) {
+    const kneeFlex = Math.abs(twerkPulse) * 3.5;
+    // Wide bent-knee stance
+    ctx.beginPath();
+    ctx.moveTo(-4 + hipSwing * 0.35, -12 + kneeFlex * 0.4);
+    ctx.lineTo(-8, -5.5 + kneeFlex * 0.3);
+    ctx.lineTo(-5.5, -1);
+    ctx.stroke();
 
-  // Front leg
-  ctx.beginPath();
-  ctx.moveTo(3, -12);
-  ctx.lineTo(4 + stride * 0.7, -2);
-  ctx.lineTo(7 + stride * 0.7, -1);
-  ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(4 + hipSwing * 0.35, -12 + kneeFlex * 0.4);
+    ctx.lineTo(8, -5.5 + kneeFlex * 0.3);
+    ctx.lineTo(5.5, -1);
+    ctx.stroke();
+
+    // Rounded comic hips/rear popping out to the back & shaking rapidly!
+    const buttX = -dir * 9.5 + hipSwing * 0.7;
+    const buttY = -12 + twerkPulse * 3.6;
+    ctx.beginPath();
+    ctx.ellipse(buttX, buttY, 6.2, 5.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Playful comic wiggle lines behind shaking butt
+    ctx.save();
+    ctx.strokeStyle = twerkPulse >= 0 ? '#F472B6' : '#FACC15';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 2; i++) {
+      const off = (i + 1) * 4.5;
+      const wx = buttX - dir * (6 + off);
+      const wy = buttY + (i === 0 ? -1.5 : 2) - twerkPulse * 1.5;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 4.2 + i * 1.5, dir > 0 ? Math.PI * 0.72 : -Math.PI * 0.28, dir > 0 ? Math.PI * 1.28 : Math.PI * 0.28);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    // Back leg
+    ctx.beginPath();
+    ctx.moveTo(-3, -12);
+    ctx.lineTo(-4 - stride * 0.7, -2);
+    ctx.lineTo(-1 - stride * 0.7, -1);
+    ctx.stroke();
+
+    // Front leg
+    ctx.beginPath();
+    ctx.moveTo(3, -12);
+    ctx.lineTo(4 + stride * 0.7, -2);
+    ctx.lineTo(7 + stride * 0.7, -1);
+    ctx.stroke();
+  }
 
   // Torso (minimal hand-drawn silhouette)
   ctx.beginPath();
   if (gender === 'female') {
     // Slightly tapered waist & flared tunic silhouette
+    const waistShift = isButtShaking ? hipSwing * 0.5 : 0;
     ctx.moveTo(-6.5, -24);
     ctx.quadraticCurveTo(0, -26, 6.5, -24);
-    ctx.lineTo(8.5, -10);
-    ctx.quadraticCurveTo(0, -8, -8.5, -10);
+    ctx.lineTo(8.5 + waistShift, -10 + (isButtShaking ? twerkPulse * 2.2 : 0));
+    ctx.quadraticCurveTo(waistShift, -8 + (isButtShaking ? twerkPulse * 2.2 : 0), -8.5 + waistShift, -10 + (isButtShaking ? twerkPulse * 2.2 : 0));
     ctx.closePath();
   } else {
     // Broader square male torso
@@ -434,7 +767,45 @@ function drawCrowdAgent(ctx: CanvasRenderingContext2D, agent: CrowdAgent, time: 
 
   // Arms
   ctx.beginPath();
-  if (isFrozen) {
+  if (isButtShaking) {
+    // Hands braced low near hips/knees while shaking it!
+    const bounce = twerkPulse * 1.8;
+    ctx.moveTo(-6, -23);
+    ctx.lineTo(-10, -13 + bounce);
+    ctx.moveTo(6, -23);
+    ctx.lineTo(10, -13 - bounce);
+  } else if (isDancing) {
+    const flip = Math.sin(danceBeat * 0.5) >= 0 ? 1 : -1;
+    if (danceStyle === 0) {
+      // Saturday Night Fever diagonal disco point
+      ctx.moveTo(-6, -23);
+      ctx.lineTo(-13 * flip, -37);
+      ctx.moveTo(6, -23);
+      ctx.lineTo(11 * flip, -16);
+    } else if (danceStyle === 1) {
+      // Raise the roof!
+      const pump = Math.sin(danceBeat) * 4;
+      ctx.moveTo(-6, -23);
+      ctx.lineTo(-11, -34 + pump);
+      ctx.moveTo(6, -23);
+      ctx.lineTo(11, -34 - pump);
+    } else if (danceStyle === 2) {
+      // Funky robot / twist right-angle arms
+      ctx.moveTo(-6, -23);
+      ctx.lineTo(-12, -23);
+      ctx.lineTo(-12, -29 * (flip > 0 ? 1 : 0.6));
+      ctx.moveTo(6, -23);
+      ctx.lineTo(12, -23);
+      ctx.lineTo(12, -16 * (flip > 0 ? 1 : 1.7));
+    } else {
+      // Side-wave shimmy
+      const wave = Math.sin(danceBeat * 0.75) * 9;
+      ctx.moveTo(-6, -23);
+      ctx.lineTo(-12 + wave * 0.5, -28 + wave * 0.4);
+      ctx.moveTo(6, -23);
+      ctx.lineTo(12 + wave * 0.5, -28 - wave * 0.4);
+    }
+  } else if (isFrozen) {
     // Frozen stiff arms out in shock
     ctx.moveTo(-6, -23);
     ctx.lineTo(-13, -24);
@@ -903,16 +1274,29 @@ function drawSkinnyFyodor(
   isTalkingLove: boolean,
   isShortsOff: boolean,
   isSerenading: boolean,
+  isClubbing: boolean,
   invulnTimer: number,
   time: number
 ) {
   const dir = facingX >= 0 ? 1 : -1;
   const stride = Math.sin(animPhase) * 7;
-  const bob = Math.abs(Math.cos(animPhase)) * 2;
+  const bob = Math.abs(Math.cos(animPhase)) * 2 + (isClubbing ? Math.abs(Math.sin(time * 13.5)) * 4 : 0);
 
   ctx.save();
   ctx.translate(x, y);
   drawGroundShadow(ctx, 0, 0, 10, 4.5);
+
+  if (isClubbing) {
+    // Spotlight ring under Fyodor on the dance floor
+    ctx.save();
+    ctx.strokeStyle = YELLOW;
+    ctx.lineWidth = 2.6;
+    ctx.globalAlpha = 0.78 + Math.sin(time * 14) * 0.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 20 + Math.abs(Math.sin(time * 13.5)) * 6, 9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   if (isTalkingLove || isSerenading) {
     ctx.save();
@@ -1018,6 +1402,13 @@ function drawSkinnyFyodor(
     ctx.lineTo(-11 * dir, -22);
     ctx.moveTo(5 * dir, -29);
     ctx.lineTo(18 * dir, -40);
+  } else if (isClubbing) {
+    // Funky Saturday Night Fever arm point while clubbing!
+    const flip = Math.sin(time * 6.8) >= 0 ? 1 : -1;
+    ctx.moveTo(-5, -29);
+    ctx.lineTo(-14 * flip, -42);
+    ctx.moveTo(5, -29);
+    ctx.lineTo(11 * flip, -19);
   } else {
     ctx.moveTo(-5, -29);
     ctx.lineTo(-9, -20 - stride * 0.4);
@@ -1123,6 +1514,21 @@ function drawSkinnyFyodor(
   ctx.moveTo(-2, -46);
   ctx.quadraticCurveTo(2, -51, 5, -45);
   ctx.stroke();
+
+  // Retro disco sunglasses during Club Fever
+  if (isClubbing) {
+    ctx.fillStyle = '#141414';
+    ctx.fillRect(-5.2, -41.5, 4.6, 3.3);
+    ctx.fillRect(0.6, -41.5, 4.6, 3.3);
+    ctx.strokeStyle = '#22D3EE';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-5.2, -41.5, 4.6, 3.3);
+    ctx.strokeRect(0.6, -41.5, 4.6, 3.3);
+    ctx.beginPath();
+    ctx.moveTo(-0.6, -40);
+    ctx.lineTo(0.6, -40);
+    ctx.stroke();
+  }
 
   ctx.restore();
 }

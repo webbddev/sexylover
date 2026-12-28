@@ -18,6 +18,7 @@ export type CrowdMood =
   | 'frozen'
   | 'lured'
   | 'gasping'
+  | 'dancing'
   | 'parted'
   | 'tagged';
 

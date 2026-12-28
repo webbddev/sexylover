@@ -4,6 +4,16 @@ const SERENADE_BASE_VOLUME = 0.72;
 const LOVE_TALK_AUDIO_URL =
   '/assets/aistudio/sdking79-man-talking-unintelligibly-1-546038_ba1ebbf3.mp3';
 const LOVE_TALK_BASE_VOLUME = 0.85;
+const CLUB_MUSIC_URL =
+  '/assets/aistudio/fashion-club-dance-loop-492427_f726d65e.mp3';
+const CLUB_BASE_VOLUME = 0.78;
+const CLUB_MAX_DURATION_SEC = 6.0;
+const SHORTS_GONG_URL =
+  '/assets/aistudio/paiste-gong-75913_023d5696.mp3';
+const SHORTS_GONG_BASE_VOLUME = 0.88;
+const WOLF_ROAR_URL =
+  '/assets/aistudio/wolfe-shout-roar-98277_417ae126.mp3';
+const WOLF_ROAR_BASE_VOLUME = 0.9;
 
 class ComicSoundEngine {
   private ctx: AudioContext | null = null;
@@ -12,6 +22,12 @@ class ComicSoundEngine {
   private serenadeActive = false;
   private loveTalkAudio: HTMLAudioElement | null = null;
   private loveTalkActive = false;
+  private clubAudio: HTMLAudioElement | null = null;
+  private clubActive = false;
+  private gongAudio: HTMLAudioElement | null = null;
+  private gongActive = false;
+  private wolfAudio: HTMLAudioElement | null = null;
+  private wolfActive = false;
 
   public setMuted(muted: boolean) {
     this.muted = muted;
@@ -20,6 +36,15 @@ class ComicSoundEngine {
     }
     if (this.loveTalkAudio) {
       this.loveTalkAudio.muted = muted;
+    }
+    if (this.clubAudio) {
+      this.clubAudio.muted = muted;
+    }
+    if (this.gongAudio) {
+      this.gongAudio.muted = muted;
+    }
+    if (this.wolfAudio) {
+      this.wolfAudio.muted = muted;
     }
   }
 
@@ -722,6 +747,192 @@ class ComicSoundEngine {
     this.loveTalkAudio.pause();
     this.loveTalkAudio.currentTime = 0;
     this.loveTalkAudio.volume = LOVE_TALK_BASE_VOLUME;
+  }
+
+  private ensureClubAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return null;
+    }
+    if (!this.clubAudio) {
+      const audio = new Audio(CLUB_MUSIC_URL);
+      audio.preload = 'auto';
+      audio.loop = false;
+      audio.volume = CLUB_BASE_VOLUME;
+      audio.muted = this.muted;
+      audio.addEventListener('timeupdate', () => {
+        if (this.clubActive && audio.currentTime >= CLUB_MAX_DURATION_SEC) {
+          this.stopClubMusic();
+        }
+      });
+      this.clubAudio = audio;
+    }
+    return this.clubAudio;
+  }
+
+  public preloadClubMusic() {
+    this.ensureClubAudio();
+  }
+
+  public startClubMusic() {
+    const audio = this.ensureClubAudio();
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = CLUB_BASE_VOLUME;
+    audio.muted = this.muted;
+    this.clubActive = true;
+    void audio.play().catch(() => {
+      // Ignore autoplay rejections when playback isn't permitted
+    });
+  }
+
+  public getClubPlaybackElapsed(): number {
+    if (!this.clubAudio || !this.clubActive) return 0;
+    return this.clubAudio.currentTime;
+  }
+
+  public setClubVolumeScale(scale: number) {
+    if (!this.clubAudio) return;
+    const clamped = Math.max(0, Math.min(1, scale));
+    this.clubAudio.volume = CLUB_BASE_VOLUME * clamped;
+  }
+
+  public pauseClubMusic() {
+    if (!this.clubAudio || !this.clubActive) return;
+    this.clubAudio.pause();
+  }
+
+  public resumeClubMusic() {
+    if (!this.clubAudio || !this.clubActive) return;
+    this.clubAudio.muted = this.muted;
+    void this.clubAudio.play().catch(() => {
+      // Ignore resume rejections
+    });
+  }
+
+  public stopClubMusic() {
+    this.clubActive = false;
+    if (!this.clubAudio) return;
+    this.clubAudio.pause();
+    this.clubAudio.currentTime = 0;
+    this.clubAudio.volume = CLUB_BASE_VOLUME;
+  }
+
+  private ensureGongAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return null;
+    }
+    if (!this.gongAudio) {
+      const audio = new Audio(SHORTS_GONG_URL);
+      audio.preload = 'auto';
+      audio.loop = false;
+      audio.volume = SHORTS_GONG_BASE_VOLUME;
+      audio.muted = this.muted;
+      this.gongAudio = audio;
+    }
+    return this.gongAudio;
+  }
+
+  public preloadShortsGong() {
+    this.ensureGongAudio();
+  }
+
+  public playShortsGong() {
+    const audio = this.ensureGongAudio();
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = SHORTS_GONG_BASE_VOLUME;
+    audio.muted = this.muted;
+    this.gongActive = true;
+    void audio.play().catch(() => {
+      // Ignore autoplay rejections when playback isn't permitted
+    });
+  }
+
+  public getShortsGongPlaybackElapsed(): number {
+    if (!this.gongAudio || !this.gongActive) return 0;
+    return this.gongAudio.currentTime;
+  }
+
+  public setShortsGongVolumeScale(scale: number) {
+    if (!this.gongAudio) return;
+    const clamped = Math.max(0, Math.min(1, scale));
+    this.gongAudio.volume = SHORTS_GONG_BASE_VOLUME * clamped;
+  }
+
+  public pauseShortsGong() {
+    if (!this.gongAudio || !this.gongActive) return;
+    this.gongAudio.pause();
+  }
+
+  public resumeShortsGong() {
+    if (!this.gongAudio || !this.gongActive) return;
+    this.gongAudio.muted = this.muted;
+    void this.gongAudio.play().catch(() => {
+      // Ignore resume rejections
+    });
+  }
+
+  public stopShortsGong() {
+    this.gongActive = false;
+    if (!this.gongAudio) return;
+    this.gongAudio.pause();
+    this.gongAudio.currentTime = 0;
+    this.gongAudio.volume = SHORTS_GONG_BASE_VOLUME;
+  }
+
+  private ensureWolfAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') {
+      return null;
+    }
+    if (!this.wolfAudio) {
+      const audio = new Audio(WOLF_ROAR_URL);
+      audio.preload = 'auto';
+      audio.loop = false;
+      audio.volume = WOLF_ROAR_BASE_VOLUME;
+      audio.muted = this.muted;
+      this.wolfAudio = audio;
+    }
+    return this.wolfAudio;
+  }
+
+  public preloadWolfHowl() {
+    this.ensureWolfAudio();
+  }
+
+  public playWolfRoar() {
+    const audio = this.ensureWolfAudio();
+    if (!audio) return;
+    audio.pause();
+    audio.currentTime = 0;
+    audio.volume = WOLF_ROAR_BASE_VOLUME;
+    audio.muted = this.muted;
+    this.wolfActive = true;
+    void audio.play().catch(() => {
+      // Ignore autoplay rejections when playback isn't permitted
+    });
+  }
+
+  public pauseWolfHowl() {
+    if (!this.wolfAudio || !this.wolfActive) return;
+    this.wolfAudio.pause();
+  }
+
+  public resumeWolfHowl() {
+    if (!this.wolfAudio || !this.wolfActive) return;
+    this.wolfAudio.muted = this.muted;
+    void this.wolfAudio.play().catch(() => {
+      // Ignore resume rejections
+    });
+  }
+
+  public stopWolfHowl() {
+    this.wolfActive = false;
+    if (!this.wolfAudio) return;
+    this.wolfAudio.pause();
+    this.wolfAudio.currentTime = 0;
+    this.wolfAudio.volume = WOLF_ROAR_BASE_VOLUME;
   }
 
   public playGuitarSerenade() {

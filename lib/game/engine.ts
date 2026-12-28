@@ -60,6 +60,7 @@ export class CrowdGameEngine {
   private coughPuffTimer = 0;
   private serenadeTimer = 0;
   private serenadeStrumTimer = 0;
+  private clubTimer = 0;
   private pepperSprayTimer = 0;
   private pepperAngle = 0;
   private handbagTimer = 0;
@@ -162,9 +163,13 @@ export class CrowdGameEngine {
     this.score = 0;
     this.isNewBest = false;
     this.phase = 'PLAYING';
-    if (character === 'fyodor') {
+    if (character === 'nico') {
+      soundEngine.preloadWolfHowl();
+    } else if (character === 'fyodor') {
       soundEngine.preloadSerenadeMusic();
       soundEngine.preloadLoveTalkAudio();
+      soundEngine.preloadClubMusic();
+      soundEngine.preloadShortsGong();
     }
     this.setupWave(1);
     this.emitHud();
@@ -183,11 +188,17 @@ export class CrowdGameEngine {
       this.phase = 'PAUSED';
       soundEngine.pauseSerenadeMusic();
       soundEngine.pauseLoveTalkAudio();
+      soundEngine.pauseClubMusic();
+      soundEngine.pauseShortsGong();
+      soundEngine.pauseWolfHowl();
       this.emitHud();
     } else if (this.phase === 'PAUSED') {
       this.phase = 'PLAYING';
       soundEngine.resumeSerenadeMusic();
       soundEngine.resumeLoveTalkAudio();
+      soundEngine.resumeClubMusic();
+      soundEngine.resumeShortsGong();
+      soundEngine.resumeWolfHowl();
       this.emitHud();
     }
   }
@@ -199,6 +210,9 @@ export class CrowdGameEngine {
     this.holdPrimaryAttack = false;
     soundEngine.stopSerenadeMusic();
     soundEngine.stopLoveTalkAudio();
+    soundEngine.stopClubMusic();
+    soundEngine.stopShortsGong();
+    soundEngine.stopWolfHowl();
     this.emitHud();
   }
 
@@ -289,11 +303,11 @@ export class CrowdGameEngine {
           'orange'
         );
       } else if (slot === 3 && this.cd3 <= 0) {
-        // Wolf Transform & Howl
+        // Wolf Transform & Howl (6 seconds with attached wolf roar sound)
         this.cd3 = 8.5;
-        this.wolfTimer = 3.2;
+        this.wolfTimer = 6.0;
         this.triggerShake(0.35, 7);
-        soundEngine.playWolfHowl();
+        soundEngine.playWolfRoar();
         this.particles.push({
           x: this.px,
           y: this.py - 18,
@@ -306,11 +320,11 @@ export class CrowdGameEngine {
           color: '#F97316',
         });
         this.spawnBubble('AWOOOOO!!', this.px, this.py - 54, 'player', undefined, 'orange');
-        // Scatter female crowd away in terror temporarily
+        // Scatter female crowd away in terror for the duration of the wolf effect
         let shrieked = 0;
         for (const agent of this.crowd) {
           agent.mood = 'panic';
-          agent.moodTimer = 2.6;
+          agent.moodTimer = 6.0;
           if (shrieked < 4 && Math.random() < 0.08) {
             shrieked++;
             this.spawnBubble(
@@ -449,16 +463,13 @@ export class CrowdGameEngine {
         // Romantic Dash
         this.cd1 = 2.0;
         this.dashTimer = 0.48;
-        this.cancelLoveTalk(); // moving/dashing breaks love trance
         soundEngine.playDash();
         this.spawnDust(this.px, this.py, 8);
       } else if (slot === 2 && this.cd2 <= 0) {
-        // Talk About Love (6 seconds with attached gibberish audio)
+        // Talk About Love (6 seconds with attached gibberish audio, persists while moving)
         this.cd2 = 6.5;
         this.loveTimer = 6.0;
         this.fyodorLureGrace = 0.65;
-        this.pvx = 0;
-        this.pvy = 0;
         soundEngine.startLoveTalkAudio();
         const loveLines = [
           'Bloo-ba-shmoo-la-amore!',
@@ -489,6 +500,7 @@ export class CrowdGameEngine {
         this.fyodorLureGrace = 0.65;
         this.cancelLoveTalk();
         soundEngine.playShortsSnap();
+        soundEngine.playShortsGong();
         this.spawnBubble(
           'Behold! No shorts!',
           this.px,
@@ -514,11 +526,12 @@ export class CrowdGameEngine {
               Math.hypot(b.x - this.px, b.y - this.py)
           );
           const phrases = [
+            'Mamma miaaa, que cazzo!',
+            'Возьми меня первой!',
             'Вот это аппарат!',
             'Колбаса из Rogob отдыхает!',
-            'OOH!',
           ];
-          const count = Math.min(3, gaspingLadies.length);
+          const count = Math.min(phrases.length, gaspingLadies.length);
           for (let i = 0; i < count; i++) {
             const speaker = gaspingLadies[i];
             this.spawnBubble(
@@ -627,6 +640,72 @@ export class CrowdGameEngine {
                 'red'
               );
             }
+          }
+        }
+      } else if (slot === 6 && this.cd6 <= 0) {
+        // N-key Superpower: Club Fever — Dance floor, mirror ball, club beat, all ladies dance!
+        this.cd6 = 8.5;
+        this.clubTimer = 6.0;
+        this.fyodorLureGrace = 1.1;
+        this.cancelLoveTalk();
+        this.serenadeTimer = 0;
+        soundEngine.stopSerenadeMusic();
+        soundEngine.startClubMusic();
+        this.triggerShake(0.22, 4.5);
+        this.spawnBubble(
+          '♪ Welcome to the club! ♪',
+          this.px,
+          this.py - 58,
+          'player',
+          undefined,
+          'yellow'
+        );
+        const confettiColors = ['#F43F5E', '#22D3EE', '#FACC15', '#A855F7', '#4ADE80'];
+        for (let i = 0; i < 18; i++) {
+          const ang = (Math.PI * 2 * i) / 18 + Math.random() * 0.25;
+          const spd = 75 + Math.random() * 145;
+          this.particles.push({
+            x: this.px,
+            y: this.py - 28,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd - 45,
+            life: 1.15 + Math.random() * 0.4,
+            maxLife: 1.55,
+            kind: i % 3 === 0 ? 'music' : 'spark',
+            size: i % 3 === 0 ? 11 : 5 + Math.random() * 3,
+            color: confettiColors[i % confettiColors.length],
+          });
+        }
+        const clubLines = [
+          "Бля, это I'm losing it - Fisher!",
+          'WAIT... MY JAM! ♪',
+          'DISCO TIME!',
+          'SHAKE IT!',
+        ];
+        const dancingLadies: CrowdAgent[] = [];
+        for (const agent of this.crowd) {
+          if (agent.mood === 'tagged') continue;
+          agent.mood = 'dancing';
+          agent.moodTimer = 6.0;
+          dancingLadies.push(agent);
+        }
+        if (dancingLadies.length > 0) {
+          dancingLadies.sort(
+            (a, b) =>
+              Math.hypot(a.x - this.px, a.y - this.py) -
+              Math.hypot(b.x - this.px, b.y - this.py)
+          );
+          const count = Math.min(clubLines.length, dancingLadies.length);
+          for (let i = 0; i < count; i++) {
+            const speaker = dancingLadies[i];
+            this.spawnBubble(
+              clubLines[i],
+              speaker.x,
+              speaker.y - 46,
+              'crowd',
+              speaker.id,
+              i % 2 === 0 ? 'yellow' : 'red'
+            );
           }
         }
       }
@@ -851,6 +930,8 @@ export class CrowdGameEngine {
       this.triggerAbility(4);
     } else if (code === 'KeyL' && this.character === 'fyodor') {
       this.triggerAbility(5);
+    } else if (code === 'KeyN' && this.character === 'fyodor') {
+      this.triggerAbility(6);
     } else if (code === 'KeyF') {
       if (this.character === 'nico') this.triggerAbility(5);
       if (this.character === 'aleftina') this.triggerAbility(4);
@@ -974,8 +1055,10 @@ export class CrowdGameEngine {
     this.jumpTimer = 0;
     this.shoveFlash = 0;
     this.wolfTimer = 0;
+    soundEngine.stopWolfHowl();
     this.cancelLoveTalk();
     this.shortsOffTimer = 0;
+    soundEngine.stopShortsGong();
     this.throwNotesTimer = 0;
     this.dashTimer = 0;
     this.torchSwingTimer = 0;
@@ -987,6 +1070,8 @@ export class CrowdGameEngine {
     this.serenadeTimer = 0;
     this.serenadeStrumTimer = 0;
     soundEngine.stopSerenadeMusic();
+    this.clubTimer = 0;
+    soundEngine.stopClubMusic();
     this.pepperSprayTimer = 0;
     this.handbagTimer = 0;
     this.speedBoostTimer = 0;
@@ -1128,6 +1213,7 @@ export class CrowdGameEngine {
         height: this.height,
         character: this.character,
         time: this.time,
+        discoTimer: this.character === 'fyodor' ? this.clubTimer : 0,
         shakeX,
         shakeY,
         player: {
@@ -1299,6 +1385,40 @@ export class CrowdGameEngine {
       }
     }
 
+    // Active Fyodor Club Fever plays nightclub music for strictly 6s, spawns confetti & music notes
+    if (this.character === 'fyodor' && this.clubTimer > 0) {
+      this.clubTimer = Math.max(0, this.clubTimer - dt);
+      const audioElapsed = soundEngine.getClubPlaybackElapsed();
+      if (audioElapsed > 0) {
+        this.clubTimer = Math.min(this.clubTimer, Math.max(0, 6.0 - audioElapsed));
+      }
+      if (this.clubTimer <= 0) {
+        soundEngine.stopClubMusic();
+        for (const agent of this.crowd) {
+          if (agent.mood === 'dancing') {
+            agent.mood = 'flee';
+            agent.moodTimer = 0;
+          }
+        }
+      } else if (this.clubTimer < 0.6) {
+        soundEngine.setClubVolumeScale(this.clubTimer / 0.6);
+      }
+      if (Math.random() < 0.42) {
+        const colors = ['#F43F5E', '#22D3EE', '#FACC15', '#A855F7', '#4ADE80'];
+        this.particles.push({
+          x: 30 + Math.random() * Math.max(100, this.width - 60),
+          y: 28 + Math.random() * 64,
+          vx: (Math.random() - 0.5) * 48,
+          vy: 28 + Math.random() * 44,
+          life: 1.5,
+          maxLife: 1.5,
+          kind: Math.random() < 0.35 ? 'music' : 'spark',
+          size: Math.random() < 0.35 ? 10 : 4 + Math.random() * 2.5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+        });
+      }
+    }
+
     // Active 3-second Kettlebell Swing hits surrounding female crowd and throws them away
     if (this.character === 'nico' && this.kettlebellTimer > 0) {
       this.kettlebellTimer = Math.max(0, this.kettlebellTimer - dt);
@@ -1392,6 +1512,20 @@ export class CrowdGameEngine {
 
     if (this.shortsOffTimer > 0) {
       this.shortsOffTimer = Math.max(0, this.shortsOffTimer - dt);
+      const gongElapsed = soundEngine.getShortsGongPlaybackElapsed();
+      if (gongElapsed > 0) {
+        this.shortsOffTimer = Math.min(
+          this.shortsOffTimer,
+          Math.max(0, 3.5 - gongElapsed)
+        );
+      }
+      if (this.shortsOffTimer <= 0) {
+        soundEngine.stopShortsGong();
+      } else if (this.shortsOffTimer < 1.0) {
+        soundEngine.setShortsGongVolumeScale(
+          Math.pow(this.shortsOffTimer / 1.0, 1.5)
+        );
+      }
     }
 
     if (this.throwNotesTimer > 0) {
@@ -1529,11 +1663,6 @@ export class CrowdGameEngine {
       my /= len;
     }
 
-    // Moving interrupts Fyodor's stationary "Talk About Love" pose if moving deliberately
-    if (this.character === 'fyodor' && this.loveTimer > 0 && len > 0.2) {
-      this.cancelLoveTalk();
-    }
-
     let speed = 225;
     if (this.character === 'nico') {
       speed = this.wolfTimer > 0 ? 330 : this.jumpTimer > 0 ? 340 : 268;
@@ -1541,11 +1670,9 @@ export class CrowdGameEngine {
       speed =
         this.dashTimer > 0
           ? 425
-          : this.loveTimer > 0
-            ? 0
-            : this.serenadeTimer > 0
-              ? 188
-              : 254;
+          : this.serenadeTimer > 0
+            ? 188
+            : 254;
     } else if (this.character === 'aleftina') {
       speed = this.horseMounted ? 315 : 240;
     }
@@ -1650,17 +1777,27 @@ export class CrowdGameEngine {
         const distToFyodor = Math.hypot(agent.x - this.px, agent.y - this.py);
         const fyodorSpeed = Math.hypot(this.pvx, this.pvy);
         if (
-          (agent.mood === 'gasping' || agent.mood === 'lured') &&
+          (agent.mood === 'gasping' ||
+            agent.mood === 'lured' ||
+            agent.mood === 'dancing') &&
           this.fyodorLureGrace <= 0 &&
           fyodorSpeed > 45 &&
-          distToFyodor < 95
+          distToFyodor < (agent.mood === 'dancing' ? 78 : 95)
         ) {
+          const wasDancing = agent.mood === 'dancing';
           agent.mood = 'flee';
           agent.moodTimer = 0;
           if (this.shriekCooldown <= 0) {
             this.shriekCooldown = 0.7;
             soundEngine.playShriek();
-            this.spawnBubble('AAAH! HE IS COMING!', agent.x, agent.y - 44, 'crowd', agent.id, 'red');
+            this.spawnBubble(
+              wasDancing ? 'HEY! HE RUINED THE VIBE!' : 'AAAH! HE IS COMING!',
+              agent.x,
+              agent.y - 44,
+              'crowd',
+              agent.id,
+              'red'
+            );
           }
         }
       }
@@ -1695,7 +1832,13 @@ export class CrowdGameEngine {
         const dy = this.py - agent.y;
         const d = Math.hypot(dx, dy) || 1;
 
-        if (agent.mood === 'lured' || agent.mood === 'gasping') {
+        if (agent.mood === 'dancing') {
+          // Ladies stop running away and boogie randomly in a funky groove on the dance floor!
+          const grooveFreq = 3.2 + (agent.id % 4) * 0.7;
+          const phase = this.time * grooveFreq + agent.id * 2.13;
+          targetVx = Math.cos(phase) * 38;
+          targetVy = Math.sin(phase * 1.35) * 28;
+        } else if (agent.mood === 'lured' || agent.mood === 'gasping') {
           // Approach Fyodor closer into a reachable ring (92–146px), never walking into his hitbox!
           const safeRing =
             (agent.mood === 'gasping' ? 92 : 102) + (agent.id % 5) * 11;
@@ -1807,7 +1950,9 @@ export class CrowdGameEngine {
       }
 
       const spd = Math.hypot(agent.vx, agent.vy);
-      if (spd > 8) {
+      if (agent.mood === 'dancing') {
+        agent.animPhase += dt * 13.5;
+      } else if (spd > 8) {
         agent.animPhase += dt * Math.min(14, spd * 0.065);
       }
 
@@ -2322,6 +2467,9 @@ export class CrowdGameEngine {
     this.score += 300 * this.wave;
     soundEngine.stopSerenadeMusic();
     soundEngine.stopLoveTalkAudio();
+    soundEngine.stopClubMusic();
+    soundEngine.stopShortsGong();
+    soundEngine.stopWolfHowl();
     soundEngine.playWaveClear();
     const res = saveRecordIfBetter(this.character, this.score, this.wave);
     this.isNewBest = this.isNewBest || res.isNewBest;
@@ -2332,6 +2480,9 @@ export class CrowdGameEngine {
     this.phase = 'GAME_OVER';
     soundEngine.stopSerenadeMusic();
     soundEngine.stopLoveTalkAudio();
+    soundEngine.stopClubMusic();
+    soundEngine.stopShortsGong();
+    soundEngine.stopWolfHowl();
     soundEngine.playGameOver();
     const res = saveRecordIfBetter(this.character, this.score, this.wave);
     this.isNewBest = this.isNewBest || res.isNewBest;
@@ -2461,6 +2612,15 @@ export class CrowdGameEngine {
           maxCooldown: 7.5,
           active: this.serenadeTimer > 0,
           activeRemaining: this.serenadeTimer,
+        },
+        {
+          id: 'club',
+          label: 'Club Fever',
+          keyHint: 'N',
+          cooldown: this.cd6,
+          maxCooldown: 8.5,
+          active: this.clubTimer > 0,
+          activeRemaining: this.clubTimer,
         },
       ];
     }
